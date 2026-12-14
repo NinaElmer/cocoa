@@ -1,0 +1,8 @@
+results/
+__pycache__/
+.DS_Store
+logs
+cluster_scripts
+data
+.github
+*.egg-info/

@@ -1,0 +1,47 @@
+# Ensemble of ten independent MLPs with the correlated loss, all five stages.
+# The members are trained together, each with its own loss, and the later stages
+# only use the member average as the surrogate.
+#
+#   cocoa-run configs/ensemble.yaml
+#   cocoa-run configs/ensemble.yaml -o predictor.rank=0 -o run_name=ens_het
+
+run_name: ens_corr_r64
+results_dir: results
+stages: [1, 2, 3, 4, 5]   # add 6 for the short-range kernel on top of stage 5
+device: auto
+seed: 1
+
+data:
+  file: data/gg2aag.npy
+  n_events: null
+  split_fractions: [0.7, 0.2, 0.1]
+
+predictor:
+  members: 10
+  layers: 4
+  units: 128
+  activation: gelu
+  rank: 64
+  # corr_warmup: 150    # warm-up of the correlations for small R, see mlp.yaml
+  epochs: 1000
+  batch_size: 1024
+  lr: 2.5e-4
+  # pct_start: 0.1    # earlier peak of the learning rate for long runs, see mlp.yaml
+  dtype: float32
+  save_loadings: [test]
+
+heads:
+  layers: 3
+  units: 128
+  rank: 64
+  corr_restarts: 3
+  epochs: 100
+  batch_size: 1024
+  lr: 1.0e-3
+  dtype: float64
+
+# Stage 6: short-range kernel of the independent part, only its lengths are fitted
+# kernel:
+#   neighbours: 16      # nearest training neighbours per anchor point, in physical coordinates
+#   anchors: 100000     # training points whose neighbours form the pairs, null: all
+#   features: 2000      # random Fourier features of the replicas

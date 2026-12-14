@@ -1,0 +1,53 @@
+# Single MLP with the correlated loss, all five stages.
+# Every entry not given here takes its default from cocoa/config.py.
+# The settings of the paper are in configs/paper.yaml.
+#
+#   cocoa-run configs/mlp.yaml
+#   cocoa-run configs/mlp.yaml -o predictor.rank=0 -o run_name=mlp_het      heteroscedastic loss
+#   cocoa-run configs/mlp.yaml -o stages=1                                 only the surrogate
+#   cocoa-run configs/mlp.yaml -o run_dir=results/<run> -o stages=2,3,4,5  continue a run
+
+run_name: mlp_corr_r64
+results_dir: results
+stages: [1, 2, 3, 4, 5]   # add 6 for the short-range kernel on top of stage 5
+device: auto
+seed: 1
+
+data:
+  file: data/gg2aag.npy
+  n_events: null                    # null: all rows of the file
+  split_fractions: [0.7, 0.2, 0.1]  # train, test, validation, in file order
+
+# Stage 1: the surrogate (step 1 of the paper)
+predictor:
+  members: 1          # 1: single MLP, > 1: ensemble of independent MLPs
+  layers: 4           # hidden layers
+  units: 128          # nodes per hidden layer
+  activation: gelu
+  rank: 64            # rank R of the correlated loss, 0: heteroscedastic loss
+  # corr_warmup: 150    # epochs with rho = 0, then rho is ramped up over as many epochs.
+                      # Use it for small R (< 16), where mu can otherwise freeze in a global offset.
+  epochs: 1000
+  batch_size: 1024
+  lr: 2.5e-4          # maximum learning rate of the one-cycle schedule, 1.0e-3 is too large for the full data set
+  # pct_start: 0.1    # position of that maximum as a fraction of all steps, default 0.3.
+                      # An earlier peak lowers the learning rate in the late part of long runs.
+  dtype: float32
+  save_loadings: [test]
+
+# Stages 2, 3 and 5: width, correlation and refit networks on the trained surrogate (steps 2 and 3)
+heads:
+  layers: 3
+  units: 128
+  rank: 64            # rank of the correlation network (stage 3)
+  corr_restarts: 3
+  epochs: 100
+  batch_size: 1024
+  lr: 1.0e-3
+  dtype: float64
+
+# Stage 6: kernel of the local correlations of the independent part (step 4), only its lengths are fitted
+# kernel:
+#   neighbours: 16      # nearest training neighbours per anchor point, in physical coordinates
+#   anchors: 100000     # training points whose neighbours form the pairs, null: all
+#   features: 2000      # random Fourier features of the replicas

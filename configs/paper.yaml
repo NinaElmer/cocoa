@@ -1,0 +1,76 @@
+# Settings of the runs in the paper: a single MLP, all six stages, 80% of the training points
+# for stages 1 to 4 and the held-out 20% for stages 5 and 6. The rank scan of the paper varies
+# the rank of the training loss and the seed, with the run names of configs/figures.yaml:
+#
+#   for R in 0 1 2 4 8 16 32 64 128 256; do for S in 1 2 3 4 5; do
+#     cocoa-run configs/paper.yaml -o predictor.rank=$R -o seed=$S -o run_name=paper_r${R}_s${S}
+#   done; done
+#
+# Stages and steps of the paper: stage 1 is step 1 (surrogate), stage 2 step 2 (width),
+# stages 3 to 5 step 3 (conditioning) and stage 6 step 4 (local correlations).
+# Every entry is given, so the runs do not depend on the defaults in cocoa/config.py.
+
+run_name: paper_r128_s1
+results_dir: results
+stages: [1, 2, 3, 4, 5, 6]
+device: auto
+seed: 1
+allow_tf32: false
+
+data:
+  file: data/gg2aag.npy
+  n_events: null                      # all 1.1 million rows
+  split_fractions: [0.7, 0.2, 0.1]    # training, test, validation, in file order
+  head_fraction: 0.2                  # training rows held out from stages 1-4, for stages 5 and 6
+
+# stage 1: the surrogate (step 1)
+predictor:
+  members: 1
+  layers: 5
+  units: 128
+  activation: gelu
+  rank: 128             # rank R of the correlated loss, 0: heteroscedastic loss
+  rho_max: 0.95
+  rho_init: 0.1
+  corr_warmup: 375      # rho multiplied by zero for 375 epochs, then ramped up to one over 375 epochs
+  epochs: 6250
+  batch_size: 1024
+  lr: 2.5e-4            # maximum of the one-cycle schedule
+  pct_start: 0.3        # position of that maximum, as a fraction of all updates
+  weight_decay: 0.0
+  eps: 1.0e-6
+  clip: 1.0
+  val_interval: 1
+  dtype: float64
+  save_loadings: [test]
+
+# stages 2, 3 and 5: the width, correlation and refit networks (steps 2 and 3)
+heads:
+  layers: 4
+  units: 128
+  activation: gelu
+  rank: 128             # rank of the correlation network, also for the heteroscedastic loss
+  rho_max: 0.95
+  rho_init: 0.1
+  corr_restarts: 3
+  epochs: 300
+  batch_size: 1024
+  lr: 2.5e-4
+  pct_start: 0.3
+  weight_decay: 0.0
+  eps: 1.0e-8
+  clip: 1.0
+  val_interval: 1
+  dtype: float64
+  max_corr_fraction: 0.9
+
+# stage 6: the kernel of the local correlations (step 4), on the width refit of stage 5
+kernel:
+  base_stage: null      # the last finished stage before it, stage 5
+  metric: diagonal      # one length per coordinate
+  neighbours: 16
+  anchors: 100000
+  steps: 500            # Adam updates of the lengths
+  lr: 0.05
+  clip: 4.0
+  features: 2000

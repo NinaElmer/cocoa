@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cocoa"
+version = "0.1.0"
+description = "Calibrated Observables from Correlated Amplitude Surrogates"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch",
+    "numpy",
+    "scipy",
+    "matplotlib",
+    "pyyaml",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+cocoa-run = "cocoa.run:main"
+cocoa-coverage = "cocoa.coverage:main"
+cocoa-kernel-check = "cocoa.kernel_check:main"
+cocoa-history = "cocoa.history:main"
+cocoa-figures = "cocoa.figures.paper:main"
+
+[tool.setuptools.packages.find]
+include = ["cocoa*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

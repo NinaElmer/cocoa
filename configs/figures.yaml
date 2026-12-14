@@ -1,0 +1,53 @@
+# Figures of the paper from the runs of configs/paper.yaml, named paper_r<R>_s<S> (see its header):
+#
+#   cocoa-figures configs/figures.yaml [--only rank_scan,distributions,neighbours]
+#
+# An entry takes a run directory, a list of them or glob patterns, a grid entry a run or a pattern
+# that matches exactly one run. The patterns below match the runs of every rank R and seed S in
+# results/. Every run is shown as trained (stage 1) and staged (its last finished stage, here the
+# kernel stage 6 on the width refit of stage 5). Leave an entry empty to skip the figures that need it.
+
+out_dir: figures
+usetex: auto        # LaTeX labels with Charter if LaTeX is installed
+n_rep: 1000         # replicas for the coverage of observables
+seed: 0
+
+# one training of the heteroscedastic and of the rank-128 surrogate, one curve per run:
+# pulls, calibration, accuracy, observables and table
+grid:
+  MLP:
+    heteroscedastic: results/*_r0_s1
+    "$R=128$": results/*_r128_s1
+
+# accuracy against the rank of the training loss, the five trainings of every rank
+rank_scan:
+  0: results/*_r0_s?
+  1: results/*_r1_s?
+  2: results/*_r2_s?
+  4: results/*_r4_s?
+  8: results/*_r8_s?
+  16: results/*_r16_s?
+  32: results/*_r32_s?
+  64: results/*_r64_s?
+  128: results/*_r128_s?
+  256: results/*_r256_s?
+
+# kinematic distributions of the first training and the pulls per bin of all trainings, with
+# their histogram against a standard normal density
+distributions: results/*_r128_s?
+distribution_bins: 50                     # bins per distribution
+distribution_observables: [m_aa, dR_aj]   # any of m_aa, y_aa, pt_a1, dR_aj
+distribution_stage: null                  # the staged stage, an integer forces that stage
+
+# observable coverage pooled over the five trainings, label: runs
+pooled:
+  heteroscedastic: results/*_r0_s?
+  "$R=128$": results/*_r128_s?
+
+# coverage of sums over nearest neighbours with and without the kernel, pooled over the five
+# trainings, one panel per entry with the label as its title
+neighbours:
+  Heteroscedastic: results/*_r0_s?
+  "$R=128$": results/*_r128_s?
+
+toy: false          # the 1D illustration of the stages, not shown in the paper
