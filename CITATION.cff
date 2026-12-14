@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite it as below."
+title: "CoCoA: Calibrated Observables from Correlated Amplitude Surrogates"
+type: software
+authors:
+  - family-names: Elmer
+    given-names: Nina
+  - family-names: Winterhalder
+    given-names: Ramon
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/NinaElmer/cocoa"
+abstract: >-
+  Neural surrogates for scattering amplitudes with calibrated, correlated
+  uncertainties that propagate to histogram bins and sums of many events,
+  shown for the loop-induced process gg -> yyg.
+keywords:
+  - scattering amplitudes
+  - neural surrogates
+  - uncertainty quantification
+  - machine learning
+  - particle physics

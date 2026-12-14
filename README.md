@@ -248,3 +248,12 @@ tests/                 unit tests, an end-to-end run and the coverage closure te
 ```bash
 pytest
 ```
+
+## Citation
+
+If you use this code, please cite the paper *CoCoA: Calibrated Observables from Correlated Amplitude Surrogates* by Nina Elmer and Ramon Winterhalder.
+GitHub shows the citation of the code under *Cite this repository*, from `CITATION.cff`.
+
+## License
+
+MIT, see `LICENSE`.
