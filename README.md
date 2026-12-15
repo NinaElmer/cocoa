@@ -14,10 +14,13 @@ The reference process is the loop-induced $gg \to \gamma\gamma g$.
 ## Install
 
 ```bash
-pip install -e .            # add [test] for pytest
+git clone https://github.com/NinaElmer/cocoa.git
+cd cocoa
+pip install .
 ```
 
 This installs the `cocoa` package and the commands `cocoa-run`, `cocoa-coverage`, `cocoa-kernel-check`, `cocoa-history` and `cocoa-figures`.
+The runcards in `configs/` and the scripts in `paper/` stay in the repository, so all commands below are run from its root.
 Everything runs on a GPU if one is available (`device: auto`), and on the CPU otherwise.
 
 The data file is a NumPy array of shape `(n_events, 21)`.
@@ -245,7 +248,10 @@ tests/                 unit tests, an end-to-end run and the coverage closure te
 
 ## Tests
 
+To work on the code, install it in editable mode with the test dependencies:
+
 ```bash
+pip install -e ".[test]"
 pytest
 ```
 
