@@ -16,6 +16,7 @@ points within a correlation length and the growth of the variance of the sum ove
 Usage, from the repository root, with the runs of configs/paper.yaml in results/:
     python paper/kernel_lengths.py results/*_r0_s? results/*_r128_s?
 """
+
 import os
 import re
 import sys
@@ -37,7 +38,7 @@ def plain_nxi(v, rng, chunk=128):
     x = torch.as_tensor(v)
     total = 0.0
     for s in range(0, len(rows), chunk):
-        r = torch.as_tensor(rows[s:s + chunk])
+        r = torch.as_tensor(rows[s : s + chunk])
         total += float((torch.exp(-0.5 * torch.cdist(x[r], x) ** 2).sum(1) - 1.0).sum())
     return total / len(rows)
 
@@ -51,8 +52,13 @@ def run_stats(run_dir, seed=0):
         d = d - (out["factor"].astype(np.float64).reshape(len(d), -1) ** 2).sum(1)
     sd = np.sqrt(np.clip(d, 0.0, None))
     rng = np.random.default_rng(seed)
-    return dict(std=kern.lengths, phys=kern.physical_lengths(), n=len(v),
-                plain=plain_nxi(v, rng), weighted=variance_growth(v, sd, N_ROWS, rng))
+    return dict(
+        std=kern.lengths,
+        phys=kern.physical_lengths(),
+        n=len(v),
+        plain=plain_nxi(v, rng),
+        weighted=variance_growth(v, sd, N_ROWS, rng),
+    )
 
 
 def pm(x, ddof=1):
@@ -74,7 +80,9 @@ if __name__ == "__main__":
         rank = int(m.group(1)) if m else name
         st = run_stats(run_dir)
         groups.setdefault(rank, []).append(st)
-        print(f"{name:<40} {str(rank):>4} {st['n']:>7} {st['plain']:>10.4f} {st['weighted']:>18.4f}")
+        print(
+            f"{name:<40} {str(rank):>4} {st['n']:>7} {st['plain']:>10.4f} {st['weighted']:>18.4f}"
+        )
 
     for rank, runs in sorted(groups.items(), key=lambda kv: str(kv[0])):
         s_m, s_s = pm([r["std"] for r in runs])
@@ -82,9 +90,15 @@ if __name__ == "__main__":
         print(f"\nR = {rank}, {len(runs)} runs: lengths, mean ± std over the runs")
         print(f"{'coordinate':<16} {'standardised':>17} {'own units':>17}")
         for k in np.argsort(s_m):
-            print(f"{names[k]:<16} {s_m[k]:>8.3f} ± {s_s[k]:<6.3f} {p_m[k]:>8.3f} ± {p_s[k]:<6.3f}")
+            print(
+                f"{names[k]:<16} {s_m[k]:>8.3f} ± {s_s[k]:<6.3f} {p_m[k]:>8.3f} ± {p_s[k]:<6.3f}"
+            )
         n_test = np.mean([r["n"] for r in runs])
         for key, label in (("plain", "n_xi"), ("weighted", "n_xi, D-weighted")):
             v_m, v_s = pm([r[key] for r in runs])
-            scaled = ", ".join(f"{v_m * n / n_test:.3g} for N = {n:.0e}" for n in SAMPLES)
-            print(f"{label:<17} {v_m:.4f} ± {v_s:.4f} on the {n_test:.0f} test points, {scaled}")
+            scaled = ", ".join(
+                f"{v_m * n / n_test:.3g} for N = {n:.0e}" for n in SAMPLES
+            )
+            print(
+                f"{label:<17} {v_m:.4f} ± {v_s:.4f} on the {n_test:.0f} test points, {scaled}"
+            )

@@ -36,8 +36,15 @@ class EnsembleMLP(nn.Module):
     Input [B, n_in], output [M, B, n_out].
     """
 
-    def __init__(self, n_in: int, n_out: int, layers: int = 4, units: int = 128,
-                 members: int = 1, activation: str = "gelu"):
+    def __init__(
+        self,
+        n_in: int,
+        n_out: int,
+        layers: int = 4,
+        units: int = 128,
+        members: int = 1,
+        activation: str = "gelu",
+    ):
         super().__init__()
         if activation not in ACTIVATIONS:
             raise ValueError(f"activation must be one of {sorted(ACTIVATIONS)}")
@@ -62,11 +69,17 @@ class EnsembleMLP(nn.Module):
         h = self.net[:-1](x.unsqueeze(0).expand(self.members, *x.shape))
         if outputs is None:
             return self.last(h)
-        return torch.baddbmm(self.last.bias[..., :outputs], h, self.last.weight[..., :outputs])
+        return torch.baddbmm(
+            self.last.bias[..., :outputs], h, self.last.weight[..., :outputs]
+        )
 
 
 @torch.no_grad()
-def predict(net: nn.Module, x: torch.Tensor, chunk: int = 65536, outputs=None) -> torch.Tensor:
+def predict(
+    net: nn.Module, x: torch.Tensor, chunk: int = 65536, outputs=None
+) -> torch.Tensor:
     """Evaluate the network in chunks of points, output [M, N, n_out] on the input device."""
     net.eval()
-    return torch.cat([net(x[s:s + chunk], outputs) for s in range(0, len(x), chunk)], dim=1)
+    return torch.cat(
+        [net(x[s : s + chunk], outputs) for s in range(0, len(x), chunk)], dim=1
+    )

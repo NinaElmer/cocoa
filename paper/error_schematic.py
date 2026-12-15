@@ -11,6 +11,7 @@ correlation length. Every panel shows the same error.
 usage: python paper/error_schematic.py OUT.pdf [XI SEED], paper: 0.03 4
 The style is the one of cocoa-figures (cocoa installed, LaTeX with Charter if available).
 """
+
 import sys
 
 import matplotlib
@@ -23,30 +24,43 @@ from cocoa.figures.style import FONTSIZE, TEXTWIDTH, setup  # noqa: E402
 
 setup(FONTSIZE, "auto")
 
-XI = float(sys.argv[2]) if len(sys.argv) > 2 else 0.03       # correlation length of the local part
+XI = (
+    float(sys.argv[2]) if len(sys.argv) > 2 else 0.03
+)  # correlation length of the local part
 SEED = int(sys.argv[3]) if len(sys.argv) > 3 else 4
-LOCAL = 0.22                                                    # size of the local part
+LOCAL = 0.22  # size of the local part
 rng = np.random.default_rng(SEED)
 x = np.linspace(0, 1, 800)
 
 
 def smooth_draws(n):
     """Draws of a Gaussian process with correlation length XI and unit variance."""
-    c = np.exp(-0.5 * (x[:, None] - x[None, :]) ** 2 / XI ** 2)
-    return np.linalg.cholesky(c + 1e-8 * np.eye(len(x))) @ rng.standard_normal((len(x), n))
+    c = np.exp(-0.5 * (x[:, None] - x[None, :]) ** 2 / XI**2)
+    return np.linalg.cholesky(c + 1e-8 * np.eye(len(x))) @ rng.standard_normal(
+        (len(x), n)
+    )
 
 
-collective = 0.75 * np.sin(2 * np.pi * 1.4 * x + 0.5) + 0.25 * np.sin(2 * np.pi * 0.6 * x + 2.0)
+collective = 0.75 * np.sin(2 * np.pi * 1.4 * x + 0.5) + 0.25 * np.sin(
+    2 * np.pi * 0.6 * x + 2.0
+)
 draws = smooth_draws(4)
 local = LOCAL * draws[:, 0]
 error = collective + local
-sigma = np.sqrt(np.convolve(error ** 2, np.ones(120) / 120, mode="same"))   # local rms, as a width head learns
+sigma = np.sqrt(
+    np.convolve(error**2, np.ones(120) / 120, mode="same")
+)  # local rms, as a width head learns
 sigma[:60], sigma[-60:] = sigma[60], sigma[-61]
 replicas = LOCAL * draws[:, 1:]
 
 c_sig, c_cond, c_loc = "#e07b00", "#8a3ab9", "#1f5fbf"
-fig, axs = plt.subplots(1, 4, figsize=(TEXTWIDTH, 0.22 * TEXTWIDTH), sharey=True,
-                        gridspec_kw=dict(wspace=0.06, left=0.035, right=0.995))
+fig, axs = plt.subplots(
+    1,
+    4,
+    figsize=(TEXTWIDTH, 0.22 * TEXTWIDTH),
+    sharey=True,
+    gridspec_kw=dict(wspace=0.06, left=0.035, right=0.995),
+)
 titles = ["1 surrogate", "2 width", "3 conditioning", "4 local correlations"]
 for j, ax in enumerate(axs):
     ax.set_title(titles[j])

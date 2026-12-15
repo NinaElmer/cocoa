@@ -10,6 +10,7 @@ Prints the median and the central 68% of n_eff over the sums of each size, per r
 Usage, from the repository root, with the runs of configs/paper.yaml in results/:
     python paper/neff.py results/*_r128_s?
 """
+
 import os
 import sys
 
@@ -29,11 +30,16 @@ def run_neff(run_dir):
     run = load_run(run_dir)
     w2 = run["std"] ** 2 * (run["sigma2"].mean(axis=1) + run["mu"].var(axis=1))
     a0 = np.exp(run["std"] * run["mu"].mean(axis=1) + run["mean"])
-    var_a = a0 ** 2 * np.exp(w2) * np.expm1(w2)
-    v = {"relative": var_a / a0 ** 2, "flat": var_a}
+    var_a = a0**2 * np.exp(w2) * np.expm1(w2)
+    v = {"relative": var_a / a0**2, "flat": var_a}
     sets, sizes = subset_sets(len(a0), np.random.default_rng(SEED))
-    return {wname: {n: neff_per_sum(vw, [s for s, m in zip(sets, sizes) if m == n]) for n in SIZES}
-            for wname, vw in v.items()}
+    return {
+        wname: {
+            n: neff_per_sum(vw, [s for s, m in zip(sets, sizes) if m == n])
+            for n in SIZES
+        }
+        for wname, vw in v.items()
+    }
 
 
 def fmt(x):
@@ -48,13 +54,29 @@ def main():
     res = {d: run_neff(d) for d in runs}
     head = "".join(f"   n={n:<23d}" for n in SIZES)
     for wname in ("relative", "flat"):
-        print(f"\n{wname} weights: median n_eff [central 68%] (number of sums)\n{'run':42s}{head}")
+        print(
+            f"\n{wname} weights: median n_eff [central 68%] (number of sums)\n{'run':42s}{head}"
+        )
         for d in runs:
-            print(f"{os.path.basename(os.path.normpath(d))[:40]:42s}" + "".join(f"   {fmt(res[d][wname][n])}" for n in SIZES))
-        meds = {n: [np.median(res[d][wname][n]) if len(res[d][wname][n]) else np.nan for d in runs] for n in SIZES}
-        print(f"{'range of the medians over the runs':42s}" + "".join(f"   {min(meds[n]):6.2f} to {max(meds[n]):<12.2f}" for n in SIZES))
+            print(
+                f"{os.path.basename(os.path.normpath(d))[:40]:42s}"
+                + "".join(f"   {fmt(res[d][wname][n])}" for n in SIZES)
+            )
+        meds = {
+            n: [
+                np.median(res[d][wname][n]) if len(res[d][wname][n]) else np.nan
+                for d in runs
+            ]
+            for n in SIZES
+        }
+        print(
+            f"{'range of the medians over the runs':42s}"
+            + "".join(f"   {min(meds[n]):6.2f} to {max(meds[n]):<12.2f}" for n in SIZES)
+        )
         pooled = {n: np.concatenate([res[d][wname][n] for d in runs]) for n in SIZES}
-        print(f"{'all sums pooled':42s}" + "".join(f"   {fmt(pooled[n])}" for n in SIZES))
+        print(
+            f"{'all sums pooled':42s}" + "".join(f"   {fmt(pooled[n])}" for n in SIZES)
+        )
 
 
 if __name__ == "__main__":

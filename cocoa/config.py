@@ -18,17 +18,17 @@ DEFAULTS = {
     # run
     "run_name": "cocoa",
     "results_dir": "results",
-    "run_dir": None,       # existing run directory to continue, with stages that are not done yet
-    "from_run": None,      # copy the stages before the first requested one from this run into a new run
+    "run_dir": None,  # existing run directory to continue, with stages that are not done yet
+    "from_run": None,  # copy the stages before the first requested one from this run into a new run
     "stages": [1, 2, 3, 4, 5],
-    "device": "auto",      # auto, cpu, cuda, cuda:1, ...
+    "device": "auto",  # auto, cpu, cuda, cuda:1, ...
     "seed": 1,
-    "allow_tf32": False,   # TF32 matmuls on Ampere GPUs lose precision below 1e-3, keep off
+    "allow_tf32": False,  # TF32 matmuls on Ampere GPUs lose precision below 1e-3, keep off
     "data": {
         "file": "data/gg2aag.npy",
-        "n_events": None,                    # only the first n_events rows of the file
+        "n_events": None,  # only the first n_events rows of the file
         "split_fractions": [0.7, 0.2, 0.1],  # train, test, validation, in file order
-        "head_fraction": 0.0,                # training rows held out from stages 1-4, for stages 5-6
+        "head_fraction": 0.0,  # training rows held out from stages 1-4, for stages 5-6
     },
     # stage 1: the surrogate, a single MLP (members: 1) or an ensemble of independent MLPs
     "predictor": {
@@ -36,20 +36,22 @@ DEFAULTS = {
         "layers": 4,
         "units": 128,
         "activation": "gelu",
-        "rank": 64,                 # rank R of the correlated loss, 0 is the heteroscedastic loss
+        "rank": 64,  # rank R of the correlated loss, 0 is the heteroscedastic loss
         "rho_max": 0.95,
         "rho_init": 0.1,
-        "corr_warmup": 0,           # epochs with rho = 0 before rho is ramped up over as many epochs
+        "corr_warmup": 0,  # epochs with rho = 0 before rho is ramped up over as many epochs
         "epochs": 300,
         "batch_size": 1024,
-        "lr": 1.0e-3,               # maximum of the one-cycle schedule
-        "pct_start": 0.3,           # position of that maximum, as a fraction of all steps
+        "lr": 1.0e-3,  # maximum of the one-cycle schedule
+        "pct_start": 0.3,  # position of that maximum, as a fraction of all steps
         "weight_decay": 0.0,
         "eps": 1.0e-6,
-        "clip": 1.0,                # maximum gradient norm per step, null: no clipping
+        "clip": 1.0,  # maximum gradient norm per step, null: no clipping
         "val_interval": 1,
         "dtype": "float32",
-        "save_loadings": ["test"],  # splits for which the member loadings u_ia are saved (large)
+        "save_loadings": [
+            "test"
+        ],  # splits for which the member loadings u_ia are saved (large)
     },
     # stages 2, 3, 5: width, correlation and refit networks on the trained surrogate, stage 4 has
     # no parameters
@@ -57,10 +59,10 @@ DEFAULTS = {
         "layers": 3,
         "units": 128,
         "activation": "gelu",
-        "rank": 64,                 # rank of the correlation network of stage 3
+        "rank": 64,  # rank of the correlation network of stage 3
         "rho_max": 0.95,
         "rho_init": 0.1,
-        "corr_restarts": 3,         # restarts of stage 3, the best validation loss is kept
+        "corr_restarts": 3,  # restarts of stage 3, the best validation loss is kept
         "epochs": 100,
         "batch_size": 1024,
         "lr": 1.0e-3,
@@ -70,18 +72,18 @@ DEFAULTS = {
         "clip": 1.0,
         "val_interval": 1,
         "dtype": "float64",
-        "max_corr_fraction": 0.9,   # stage 5 keeps sum_a F_a^2 below this fraction of sigma^2
+        "max_corr_fraction": 0.9,  # stage 5 keeps sum_a F_a^2 below this fraction of sigma^2
     },
     # stage 6: kernel of the local correlations of the independent part, see cocoa.kernel
     "kernel": {
-        "base_stage": None,         # stage the kernel is fitted on, null: the last finished of 1-5
-        "metric": "diagonal",       # diagonal: one length per coordinate, full: lower triangular metric
-        "neighbours": 16,           # nearest training neighbours per anchor point, in physical coordinates
-        "anchors": 100000,          # random training points whose neighbours form the pairs, null: all
-        "steps": 500,               # Adam updates of the lengths in the pair likelihood
+        "base_stage": None,  # stage the kernel is fitted on, null: the last finished of 1-5
+        "metric": "diagonal",  # diagonal: one length per coordinate, full: lower triangular metric
+        "neighbours": 16,  # nearest training neighbours per anchor point, in physical coordinates
+        "anchors": 100000,  # random training points whose neighbours form the pairs, null: all
+        "steps": 500,  # Adam updates of the lengths in the pair likelihood
         "lr": 0.05,
-        "clip": 4.0,                # normalised residuals are clipped at this value in the pair likelihood
-        "features": 2000,           # random Fourier features of the replicas
+        "clip": 4.0,  # normalised residuals are clipped at this value in the pair likelihood
+        "features": 2000,  # random Fourier features of the replicas
     },
     "log_every": 10,
 }

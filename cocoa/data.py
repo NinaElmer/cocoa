@@ -36,7 +36,9 @@ def log_invariants(momenta: np.ndarray) -> np.ndarray:
 
 def features(momenta: np.ndarray) -> np.ndarray:
     """Network inputs before standardisation: momentum components and log invariants."""
-    return np.concatenate([momenta.reshape(len(momenta), -1), log_invariants(momenta)], axis=1)
+    return np.concatenate(
+        [momenta.reshape(len(momenta), -1), log_invariants(momenta)], axis=1
+    )
 
 
 def split_slices(n_events: int, fractions, head_fraction: float = 0.0) -> dict:
@@ -70,8 +72,13 @@ def fit_preprocessing(x_train: np.ndarray, log_amp_train: np.ndarray) -> dict:
     )
 
 
-def load_data(data_file: str, n_events=None, split_fractions=(0.7, 0.2, 0.1), prep=None,
-              head_fraction: float = 0.0):
+def load_data(
+    data_file: str,
+    n_events=None,
+    split_fractions=(0.7, 0.2, 0.1),
+    prep=None,
+    head_fraction: float = 0.0,
+):
     """
     Returns the splits as dicts with x (standardised inputs), y (standardised
     log-amplitude) and the preprocessing. If `prep` is given, its statistics are used
@@ -104,9 +111,13 @@ def load_data(data_file: str, n_events=None, split_fractions=(0.7, 0.2, 0.1), pr
             y=(log_amp[sl] - prep["y_mean"]) / prep["y_std"],
         )
     sl = slices["fit"]
-    splits["fit"] = splits["train"] if sl == slices["train"] else dict(
-        x=(x_all[sl] - prep["x_mean"]) / prep["x_std"],
-        y=(log_amp[sl] - prep["y_mean"]) / prep["y_std"],
+    splits["fit"] = (
+        splits["train"]
+        if sl == slices["train"]
+        else dict(
+            x=(x_all[sl] - prep["x_mean"]) / prep["x_std"],
+            y=(log_amp[sl] - prep["y_mean"]) / prep["y_std"],
+        )
     )
     return splits, prep
 
@@ -116,4 +127,6 @@ def momenta_of_split(prep: dict, split: str, data_file=None) -> np.ndarray:
     path = data_file or str(prep["data_file"])
     data = np.load(path, mmap_mode="r")
     start, stop = int(prep[f"{split}_start"]), int(prep[f"{split}_stop"])
-    return np.asarray(data[start:stop, :-1], dtype=np.float64).reshape(-1, N_PARTICLES, 4)
+    return np.asarray(data[start:stop, :-1], dtype=np.float64).reshape(
+        -1, N_PARTICLES, 4
+    )

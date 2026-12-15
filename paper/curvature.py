@@ -17,6 +17,7 @@ Usage, from the repository root, with the runs of configs/paper.yaml in results/
 seeds per rank, a summary over the runs follows):
     python paper/curvature.py results/*_r128_s?
 """
+
 import os
 import sys
 
@@ -35,7 +36,9 @@ def ratios(sigma2, F):
     g = np.linalg.eigvalsh(G)
     pattern = (g / (1 + g)).sum() / (F**2 / sigma2[:, None]).sum()
     v = FD.sum(0)
-    shift = ((1 / D).sum() - v @ np.linalg.solve(np.eye(len(G)) + G, v)) / (1 / sigma2).sum()
+    shift = ((1 / D).sum() - v @ np.linalg.solve(np.eye(len(G)) + G, v)) / (
+        1 / sigma2
+    ).sum()
     return pattern, shift
 
 
@@ -52,11 +55,16 @@ def run_ratios(run_dir, n_batch=200, seed=0):
     if sigma2.ndim == 1:
         sigma2, F = sigma2[:, None], F[:, None, :]
     rng = np.random.default_rng(seed)
-    r = np.array([
-        ratios(sigma2[idx, m], F[idx, m])
-        for m in range(sigma2.shape[1])
-        for idx in (rng.choice(len(sigma2), min(BATCH, len(sigma2)), replace=False) for _ in range(n_batch))
-    ])
+    r = np.array(
+        [
+            ratios(sigma2[idx, m], F[idx, m])
+            for m in range(sigma2.shape[1])
+            for idx in (
+                rng.choice(len(sigma2), min(BATCH, len(sigma2)), replace=False)
+                for _ in range(n_batch)
+            )
+        ]
+    )
     rho = np.sqrt((F**2).sum(-1) / sigma2)
     return F.shape[-1], np.median(rho), r.mean(0), r.std(0)
 
@@ -80,7 +88,9 @@ if __name__ == "__main__":
 
     # mean and standard deviation over the runs of each rank, for several seeds per rank
     if any(len(v) > 1 for v in by_rank.values()):
-        print(f"\n{'mean ± std over runs':<35} {'R':>4} {'n':>3} {'median rho':>15} {'pattern':>17} {'shift':>17}")
+        print(
+            f"\n{'mean ± std over runs':<35} {'R':>4} {'n':>3} {'median rho':>15} {'pattern':>17} {'shift':>17}"
+        )
         for R in sorted(by_rank):
             v = np.array(by_rank[R])
             sd = v.std(0, ddof=1) if len(v) > 1 else np.zeros(3)

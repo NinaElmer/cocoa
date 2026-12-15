@@ -113,13 +113,19 @@ def load_legacy_run(run_dir):
     elif os.path.exists(rho_path):
         # single networks store rho and the unit loadings instead of the factor
         rho = ld("rho_test").astype(np.float64).reshape(len(y_true), -1)
-        loading = ld("loading_test").astype(np.float64).reshape(len(y_true), rho.shape[1], -1)
+        loading = (
+            ld("loading_test").astype(np.float64).reshape(len(y_true), rho.shape[1], -1)
+        )
         factor = (np.sqrt(sigma2) * rho)[..., None] * loading
     else:
         factor = None
     # Student-t heads store the degrees of freedom, sigma2 is then the squared t scale
     nu_path = os.path.join(run_dir, "nu_raw_test.npy")
-    nu = np.load(nu_path).astype(np.float64).reshape(mu.shape) if os.path.exists(nu_path) else None
+    nu = (
+        np.load(nu_path).astype(np.float64).reshape(mu.shape)
+        if os.path.exists(nu_path)
+        else None
+    )
     return dict(
         mu=mu,
         sigma2=sigma2,
@@ -149,7 +155,11 @@ def rapidity(p):
 
 
 def delta_r(p, q):
-    dphi = np.angle(np.exp(1j * (np.arctan2(p[..., 2], p[..., 1]) - np.arctan2(q[..., 2], q[..., 1]))))
+    dphi = np.angle(
+        np.exp(
+            1j * (np.arctan2(p[..., 2], p[..., 1]) - np.arctan2(q[..., 2], q[..., 1]))
+        )
+    )
     return np.hypot(rapidity(p) - rapidity(q), dphi)
 
 
@@ -179,14 +189,15 @@ def histogram_sets(obs, n_bins=N_BINS):
 
 def subset_sets(n_events, rng):
     """Disjoint random subsets: for each size n a random partition of the events into
-    sums of n points, at most N_SUBSETS of them, so the subsets of one size share no event."""
+    sums of n points, at most N_SUBSETS of them, so the subsets of one size share no event.
+    """
     sets, sizes = [], []
     for n in SUBSET_SIZES:
         if n > n_events:
             continue
         order = rng.permutation(n_events)
         m = min(N_SUBSETS, n_events // n)
-        sets += [order[k * n:(k + 1) * n] for k in range(m)]
+        sets += [order[k * n : (k + 1) * n] for k in range(m)]
         sizes += [n] * m
     return sets, np.array(sizes)
 
@@ -227,7 +238,12 @@ def neighbour_sets(coords, rng, kernel=None):
             count += 1
     n_xi = None
     if kernel is not None:
-        n_xi = np.array([(np.exp(-0.5 * cdist(u[s], u[s], "sqeuclidean")).sum(1) - 1.0).mean() for s in sets])
+        n_xi = np.array(
+            [
+                (np.exp(-0.5 * cdist(u[s], u[s], "sqeuclidean")).sum(1) - 1.0).mean()
+                for s in sets
+            ]
+        )
     return sets, np.array(sizes, dtype=int), n_xi
 
 
@@ -240,7 +256,8 @@ def hist_count(res):
 def binomial_error(p, m):
     """Binomial standard deviation of a coverage fraction with probability p on m
     independent sums. Taken at the nominal level, it is the scatter of a calibrated
-    model, and unlike the observed fraction it does not vanish when all sums are covered."""
+    model, and unlike the observed fraction it does not vanish when all sums are covered.
+    """
     p = np.asarray(p, float)
     return np.sqrt(p * (1.0 - p) / np.maximum(m, 1))
 
@@ -248,16 +265,18 @@ def binomial_error(p, m):
 def membership(sets, n_events, weights):
     rows = np.concatenate([np.full(len(s), k) for k, s in enumerate(sets)])
     cols = np.concatenate(sets)
-    return sparse.csr_matrix(
-        (weights[cols], (rows, cols)), shape=(len(sets), n_events)
-    )
+    return sparse.csr_matrix((weights[cols], (rows, cols)), shape=(len(sets), n_events))
 
 
 def threads() -> int:
     """CPU cores of this process, COCOA_THREADS overrides."""
     if os.environ.get("COCOA_THREADS"):
         return max(1, int(os.environ["COCOA_THREADS"]))
-    return len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
+    return (
+        len(os.sched_getaffinity(0))
+        if hasattr(os, "sched_getaffinity")
+        else os.cpu_count() or 1
+    )
 
 
 def single_threaded_blas():
@@ -301,7 +320,9 @@ EVENT_BLOCK = 8192
 REPLICA_CHUNK = 250
 
 
-def replica_sums(run, matrices, variant, n_rep, rng, chunk=REPLICA_CHUNK, event_block=EVENT_BLOCK):
+def replica_sums(
+    run, matrices, variant, n_rep, rng, chunk=REPLICA_CHUNK, event_block=EVENT_BLOCK
+):
     """
     Replica values of every linear functional, shape (n_rep, n_sets) per matrix.
 
@@ -315,14 +336,19 @@ def replica_sums(run, matrices, variant, n_rep, rng, chunk=REPLICA_CHUNK, event_
     correlated = variant in ("full", "kernel") and factor is not None
     z = rng.standard_normal((n_rep, factor.shape[-1])) if correlated else None
     if variant == "kernel":
-        features = FourierFeatures(run["kernel"].dim, run.get("n_features") or run["kernel"].n_features,
-                                   rng.integers(2**62))
+        features = FourierFeatures(
+            run["kernel"].dim,
+            run.get("n_features") or run["kernel"].n_features,
+            rng.integers(2**62),
+        )
         w = rng.standard_normal((features.n, n_rep))
         u = run["kernel"].scaled(run["momenta"])
     base = int(rng.integers(2**62))
     independent = sigma2
     if correlated:
-        independent = np.clip(sigma2 - np.einsum("imr,imr->im", factor, factor), 0.0, None)
+        independent = np.clip(
+            sigma2 - np.einsum("imr,imr->im", factor, factor), 0.0, None
+        )
     columns = [sparse.csc_matrix(m) for m in matrices]
 
     def block(first):
@@ -362,7 +388,7 @@ def replica_sums(run, matrices, variant, n_rep, rng, chunk=REPLICA_CHUNK, event_
     with single_threaded_blas(), ThreadPoolExecutor(n_threads) as pool:
         # waves of one block per thread, added in block order so the sums do not depend on timing
         for wave in range(0, len(firsts), n_threads):
-            for partial in pool.map(block, firsts[wave:wave + n_threads]):
+            for partial in pool.map(block, firsts[wave : wave + n_threads]):
                 for o, p in zip(out, partial):
                     o += p
     return out
@@ -387,8 +413,12 @@ def mixture_nll(mu, sigma2, y, nu=None):
     if nu is None:
         logp = -0.5 * (r2 + np.log(2 * np.pi * sigma2))
     else:
-        logp = (gammaln(0.5 * (nu + 1)) - gammaln(0.5 * nu) - 0.5 * np.log(nu * np.pi * sigma2)
-                - 0.5 * (nu + 1) * np.log1p(r2 / nu))
+        logp = (
+            gammaln(0.5 * (nu + 1))
+            - gammaln(0.5 * nu)
+            - 0.5 * np.log(nu * np.pi * sigma2)
+            - 0.5 * (nu + 1) * np.log1p(r2 / nu)
+        )
     m = logp.max(axis=1, keepdims=True)
     return float(-np.mean(m[:, 0] + np.log(np.exp(logp - m).mean(axis=1))))
 
@@ -430,12 +460,20 @@ def main():
         nargs="+",
         help="one or more runs; several independent trainings are pooled as universes",
     )
-    parser.add_argument("--stage", type=int, default=None,
-                        help="stage of a cocoa-run directory, default: the last finished one")
+    parser.add_argument(
+        "--stage",
+        type=int,
+        default=None,
+        help="stage of a cocoa-run directory, default: the last finished one",
+    )
     parser.add_argument("--n_rep", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--features", type=int, default=None,
-                        help="random Fourier features of the kernel variant, default: as stored by stage 6")
+    parser.add_argument(
+        "--features",
+        type=int,
+        default=None,
+        help="random Fourier features of the kernel variant, default: as stored by stage 6",
+    )
     parser.add_argument(
         "--per_member",
         action="store_true",
@@ -471,9 +509,13 @@ def evaluate_run(run_dir, args, rng):
         for m in range(full_run["mu"].shape[1]):
             single = dict(
                 full_run,
-                mu=full_run["mu"][:, m:m + 1],
-                sigma2=full_run["sigma2"][:, m:m + 1],
-                factor=None if full_run["factor"] is None else full_run["factor"][:, m:m + 1],
+                mu=full_run["mu"][:, m : m + 1],
+                sigma2=full_run["sigma2"][:, m : m + 1],
+                factor=(
+                    None
+                    if full_run["factor"] is None
+                    else full_run["factor"][:, m : m + 1]
+                ),
             )
             res, args_m = evaluate(single, args.n_rep, rng)
             all_results.append(res)
@@ -497,13 +539,21 @@ def universe_spread(items):
     spread = {}
     for wname, per_variant in items[0]["observables"].items():
         for variant, entry in per_variant.items():
-            keys = [("hist", lambda r: r["histogram_bins"]["0.683"])] + [
-                (f"n={n}", lambda r, n=n: r["subsets"][n]["0.683"]) for n in entry["subsets"]
-            ] + [
-                (f"nn={n}", lambda r, n=n: r["neighbours"][n]["0.683"]) for n in entry.get("neighbours", {})
-            ]
+            keys = (
+                [("hist", lambda r: r["histogram_bins"]["0.683"])]
+                + [
+                    (f"n={n}", lambda r, n=n: r["subsets"][n]["0.683"])
+                    for n in entry["subsets"]
+                ]
+                + [
+                    (f"nn={n}", lambda r, n=n: r["neighbours"][n]["0.683"])
+                    for n in entry.get("neighbours", {})
+                ]
+            )
             spread[f"{wname}/{variant}"] = {
-                k: float(np.std([get(it["observables"][wname][variant]) for it in items]))
+                k: float(
+                    np.std([get(it["observables"][wname][variant]) for it in items])
+                )
                 for k, get in keys
             }
     return spread
@@ -529,12 +579,16 @@ def evaluate(run, n_rep, rng):
     a_true = np.exp(run["std"] * run["y_true"] + run["mean"])
     has_corr = run["factor"] is not None
     variants = ["full", "diagonal"] if has_corr else ["diagonal"]
-    if n_members > 1:  # with one network the epistemic replicas all equal its prediction
+    if (
+        n_members > 1
+    ):  # with one network the epistemic replicas all equal its prediction
         variants.append("epistemic")
     if run.get("kernel") is not None:
         variants.insert(0, "kernel")
-    print(f"{n_events} test events, {n_members} members, correlated: {has_corr}, "
-          f"kernel: {run.get('kernel') is not None}")
+    print(
+        f"{n_events} test events, {n_members} members, correlated: {has_corr}, "
+        f"kernel: {run.get('kernel') is not None}"
+    )
     factor1 = None if run["factor"] is None else run["factor"][:, 0]
 
     # amplitude space
@@ -547,7 +601,9 @@ def evaluate(run, n_rep, rng):
         zip(
             map(str, LEVELS),
             coverage_from_pit(
-                pit_values(run["mu"], np.full_like(run["sigma2"], 1e-12), run["y_true"]),
+                pit_values(
+                    run["mu"], np.full_like(run["sigma2"], 1e-12), run["y_true"]
+                ),
                 LEVELS,
             ).tolist(),
         )
@@ -565,8 +621,11 @@ def evaluate(run, n_rep, rng):
     obs = observables(run["momenta"])
     hist, hist_meta = histogram_sets(obs)
     subs, sub_sizes = subset_sets(n_events, rng)
-    nbrs, nbr_sizes, nbr_nxi = neighbour_sets(physical_coordinates(run["momenta"]),
-                                              np.random.default_rng(NEIGHBOUR_SEED), run.get("kernel"))
+    nbrs, nbr_sizes, nbr_nxi = neighbour_sets(
+        physical_coordinates(run["momenta"]),
+        np.random.default_rng(NEIGHBOUR_SEED),
+        run.get("kernel"),
+    )
     a_ref = np.exp(run["std"] * run["mu"].mean(axis=1) + run["mean"])
     weights = {"flat": np.ones(n_events), "relative": 1.0 / a_ref}
     mats, truths = [], []
@@ -583,8 +642,12 @@ def evaluate(run, n_rep, rng):
         # number of sums behind each coverage, for the binomial uncertainty
         # bins of different observables share events: count those of one observable
         "n_hist_bins": N_BINS,
-        "subset_counts": {str(n): int(np.sum(sub_sizes == n)) for n in np.unique(sub_sizes)},
-        "neighbour_counts": {str(n): int(np.sum(nbr_sizes == n)) for n in np.unique(nbr_sizes)},
+        "subset_counts": {
+            str(n): int(np.sum(sub_sizes == n)) for n in np.unique(sub_sizes)
+        },
+        "neighbour_counts": {
+            str(n): int(np.sum(nbr_sizes == n)) for n in np.unique(nbr_sizes)
+        },
         "amplitude": {
             "coverage_total": amp_cov,
             "coverage_epistemic_only": amp_cov_epi,
@@ -599,7 +662,10 @@ def evaluate(run, n_rep, rng):
         "observables": {},
     }
     if nbr_nxi is not None:
-        results["neighbour_n_xi"] = {str(n): float(np.median(nbr_nxi[nbr_sizes == n])) for n in np.unique(nbr_sizes)}
+        results["neighbour_n_xi"] = {
+            str(n): float(np.median(nbr_nxi[nbr_sizes == n]))
+            for n in np.unique(nbr_sizes)
+        }
     if n_members == 1 and nu is None:
         # proper score of the joint predictive on random batches, with and without correlations
         results["amplitude"]["joint_nll_per_event"] = joint_nll(
@@ -636,46 +702,77 @@ def evaluate(run, n_rep, rng):
                     for n in np.unique(sub_sizes)
                 },
                 "neighbours": {
-                    str(n): dict(zip(map(str, LEVELS), n_cov[:, nbr_sizes == n].mean(axis=1).tolist()))
+                    str(n): dict(
+                        zip(
+                            map(str, LEVELS),
+                            n_cov[:, nbr_sizes == n].mean(axis=1).tolist(),
+                        )
+                    )
                     for n in np.unique(nbr_sizes)
                 },
             }
             results["observables"].setdefault(wname, {})[variant] = entry
             store[(variant, wname)] = (h_s, h_t, s_cov)
             store[("neighbours", variant, wname)] = n_cov
-        print(f"INFO: coverage variant {variant} finished in {time.perf_counter() - t0:.1f}s", flush=True)
+        print(
+            f"INFO: coverage variant {variant} finished in {time.perf_counter() - t0:.1f}s",
+            flush=True,
+        )
 
     store["neighbour_sizes"] = nbr_sizes
-    return results, (nominal, observed, pulls, store, hist_meta, sub_sizes,
-                      variants, list(weights), obs)
+    return results, (
+        nominal,
+        observed,
+        pulls,
+        store,
+        hist_meta,
+        sub_sizes,
+        variants,
+        list(weights),
+        obs,
+    )
 
 
 def print_summary(res):
     a = res["amplitude"]
     print("\nAmplitude space (per event)")
-    print(f"  coverage total      68%: {a['coverage_total']['0.683']:.3f}"
-          f"   95%: {a['coverage_total']['0.954']:.3f}")
-    print(f"  coverage epistemic  68%: {a['coverage_epistemic_only']['0.683']:.3f}"
-          f"   95%: {a['coverage_epistemic_only']['0.954']:.3f}")
-    print(f"  pulls mean {a['pull_mean']:+.3f}  std {a['pull_std']:.3f}"
-          f"  68% width {a['pull_width_68']:.3f}")
-    print(f"  |rel. error| median {a['rel_error_abs_median']:.2e}  99% {a['rel_error_abs_p99']:.2e}")
+    print(
+        f"  coverage total      68%: {a['coverage_total']['0.683']:.3f}"
+        f"   95%: {a['coverage_total']['0.954']:.3f}"
+    )
+    print(
+        f"  coverage epistemic  68%: {a['coverage_epistemic_only']['0.683']:.3f}"
+        f"   95%: {a['coverage_epistemic_only']['0.954']:.3f}"
+    )
+    print(
+        f"  pulls mean {a['pull_mean']:+.3f}  std {a['pull_std']:.3f}"
+        f"  68% width {a['pull_width_68']:.3f}"
+    )
+    print(
+        f"  |rel. error| median {a['rel_error_abs_median']:.2e}  99% {a['rel_error_abs_p99']:.2e}"
+    )
     print(f"  |pull| > 3: {a['tail_fraction_3sigma']:.4f} (Gaussian 0.0027)")
     print(f"  NLL per event {a['nll_per_event']:+.4f}", end="")
     if "joint_nll_per_event" in a:
         print(f"   joint NLL per event {a['joint_nll_per_event']:+.4f}", end="")
     if "joint_nll_per_event_diagonal" in a:
-        print(f" (without correlations {a['joint_nll_per_event_diagonal']:+.4f})", end="")
+        print(
+            f" (without correlations {a['joint_nll_per_event_diagonal']:+.4f})", end=""
+        )
     print()
     for wname, per_variant in res["observables"].items():
         print(f"\nObservable space, weights = {wname}  (68% / 95% coverage)")
         sizes = list(next(iter(per_variant.values()))["subsets"])
-        header = "  variant      hist bins  width  " + "  ".join(f"n={n:>5s}" for n in sizes)
+        header = "  variant      hist bins  width  " + "  ".join(
+            f"n={n:>5s}" for n in sizes
+        )
         print(header)
         if "subset_counts" in res:
             counts = res["subset_counts"]
-            print(f"  independent sums: bins {hist_count(res):.0f}, "
-                  + ", ".join(f"n={n}: {counts[n]:.0f}" for n in sizes))
+            print(
+                f"  independent sums: bins {hist_count(res):.0f}, "
+                + ", ".join(f"n={n}: {counts[n]:.0f}" for n in sizes)
+            )
         for variant, e in per_variant.items():
             hb = e["histogram_bins"]
             row = f"  {variant:11s}  {hb['0.683']:.2f}/{hb['0.954']:.2f}  {e['histogram_rel_halfwidth_68']:.0e}  "
@@ -687,24 +784,46 @@ def print_summary(res):
         nsizes = list(next(iter(per_variant.values())).get("neighbours", {}))
         if nsizes:
             line = "  nearest-neighbour sums: " + ", ".join(
-                f"n={n}: {res['neighbour_counts'][n]:.0f}" for n in nsizes)
+                f"n={n}: {res['neighbour_counts'][n]:.0f}" for n in nsizes
+            )
             if "neighbour_n_xi" in res:
-                line += ", median n_xi " + ", ".join(f"{res['neighbour_n_xi'][n]:.1f}" for n in nsizes)
+                line += ", median n_xi " + ", ".join(
+                    f"{res['neighbour_n_xi'][n]:.1f}" for n in nsizes
+                )
             print(line)
             for variant, e in per_variant.items():
-                print(f"  {variant:11s}  " + "  ".join(
-                    f"n={n}: {e['neighbours'][n]['0.683']:.2f}/{e['neighbours'][n]['0.954']:.2f}" for n in nsizes))
+                print(
+                    f"  {variant:11s}  "
+                    + "  ".join(
+                        f"n={n}: {e['neighbours'][n]['0.683']:.2f}/{e['neighbours'][n]['0.954']:.2f}"
+                        for n in nsizes
+                    )
+                )
 
 
-def make_plots(run_dir, nominal, observed, pulls, store, hist_meta, sub_sizes,
-               variants, weight_names, obs, suffix=""):
+def make_plots(
+    run_dir,
+    nominal,
+    observed,
+    pulls,
+    store,
+    hist_meta,
+    sub_sizes,
+    variants,
+    weight_names,
+    obs,
+    suffix="",
+):
     colors = {"full": "C0", "diagonal": "C1", "epistemic": "C2", "kernel": "C3"}
 
     fig, axs = plt.subplots(1, 2, figsize=(9, 3.8))
     axs[0].plot(nominal, observed, color="C0")
     axs[0].plot([0, 1], [0, 1], "k--", lw=0.8)
-    axs[0].set(xlabel="nominal coverage", ylabel="observed coverage",
-               title="amplitude space, per event")
+    axs[0].set(
+        xlabel="nominal coverage",
+        ylabel="observed coverage",
+        title="amplitude space, per event",
+    )
     x = np.linspace(-5, 5, 201)
     axs[1].hist(np.clip(pulls, -5, 5), bins=x[::4], density=True, histtype="step")
     axs[1].plot(x, np.exp(-0.5 * x**2) / np.sqrt(2 * np.pi), "k--", lw=0.8)
@@ -714,20 +833,37 @@ def make_plots(run_dir, nominal, observed, pulls, store, hist_meta, sub_sizes,
     plt.close(fig)
 
     sizes = np.unique(sub_sizes)
-    fig, axs = plt.subplots(1, len(weight_names), figsize=(4.5 * len(weight_names), 3.8),
-                            squeeze=False)
+    fig, axs = plt.subplots(
+        1, len(weight_names), figsize=(4.5 * len(weight_names), 3.8), squeeze=False
+    )
     for ax, wname in zip(axs[0], weight_names):
         for variant in variants:
             s_cov = store[(variant, wname)][2]
             for k, (lvl, ls) in enumerate(zip(LEVELS, ("-", "--"))):
                 cov = np.array([s_cov[k, sub_sizes == n].mean() for n in sizes])
-                err = binomial_error(lvl, np.array([np.sum(sub_sizes == n) for n in sizes]))
-                ax.errorbar(sizes, cov, yerr=err, ls=ls, marker="o", ms=3, capsize=2,
-                            color=colors[variant], label=f"{variant}" if k == 0 else None)
+                err = binomial_error(
+                    lvl, np.array([np.sum(sub_sizes == n) for n in sizes])
+                )
+                ax.errorbar(
+                    sizes,
+                    cov,
+                    yerr=err,
+                    ls=ls,
+                    marker="o",
+                    ms=3,
+                    capsize=2,
+                    color=colors[variant],
+                    label=f"{variant}" if k == 0 else None,
+                )
             for lvl in LEVELS:
                 ax.axhline(lvl, color="k", lw=0.6, ls=":")
-        ax.set(xscale="log", ylim=(0, 1.02), xlabel="events per sum n",
-               ylabel="coverage (solid 68%, dashed 95%)", title=f"weights: {wname}")
+        ax.set(
+            xscale="log",
+            ylim=(0, 1.02),
+            xlabel="events per sum n",
+            ylabel="coverage (solid 68%, dashed 95%)",
+            title=f"weights: {wname}",
+        )
         ax.legend(frameon=False, fontsize=8)
     fig.tight_layout()
     fig.savefig(os.path.join(run_dir, f"coverage_subsets{suffix}.pdf"))
@@ -736,19 +872,37 @@ def make_plots(run_dir, nominal, observed, pulls, store, hist_meta, sub_sizes,
     nbr_sizes = store.get("neighbour_sizes")
     if nbr_sizes is not None and len(nbr_sizes):
         nsizes = np.unique(nbr_sizes)
-        fig, axs = plt.subplots(1, len(weight_names), figsize=(4.5 * len(weight_names), 3.8), squeeze=False)
+        fig, axs = plt.subplots(
+            1, len(weight_names), figsize=(4.5 * len(weight_names), 3.8), squeeze=False
+        )
         for ax, wname in zip(axs[0], weight_names):
             for variant in variants:
                 n_cov = store[("neighbours", variant, wname)]
                 for k, (lvl, ls) in enumerate(zip(LEVELS, ("-", "--"))):
                     cov = np.array([n_cov[k, nbr_sizes == n].mean() for n in nsizes])
-                    err = binomial_error(lvl, np.array([np.sum(nbr_sizes == n) for n in nsizes]))
-                    ax.errorbar(nsizes, cov, yerr=err, ls=ls, marker="o", ms=3, capsize=2,
-                                color=colors[variant], label=f"{variant}" if k == 0 else None)
+                    err = binomial_error(
+                        lvl, np.array([np.sum(nbr_sizes == n) for n in nsizes])
+                    )
+                    ax.errorbar(
+                        nsizes,
+                        cov,
+                        yerr=err,
+                        ls=ls,
+                        marker="o",
+                        ms=3,
+                        capsize=2,
+                        color=colors[variant],
+                        label=f"{variant}" if k == 0 else None,
+                    )
             for lvl in LEVELS:
                 ax.axhline(lvl, color="k", lw=0.6, ls=":")
-            ax.set(xscale="log", ylim=(0, 1.02), xlabel="nearest neighbours per sum n",
-                   ylabel="coverage (solid 68%, dashed 95%)", title=f"weights: {wname}")
+            ax.set(
+                xscale="log",
+                ylim=(0, 1.02),
+                xlabel="nearest neighbours per sum n",
+                ylabel="coverage (solid 68%, dashed 95%)",
+                title=f"weights: {wname}",
+            )
             ax.legend(frameon=False, fontsize=8)
         fig.tight_layout()
         fig.savefig(os.path.join(run_dir, f"coverage_neighbours{suffix}.pdf"))
@@ -764,8 +918,15 @@ def make_plots(run_dir, nominal, observed, pulls, store, hist_meta, sub_sizes,
                 h_s, h_t, _ = store[(variant, wname)]
                 ratio = h_s[:, sel] / h_t[sel]
                 lo, mid, hi = np.quantile(ratio, [0.1585, 0.5, 0.8415], axis=0)
-                ax.fill_between(centers, lo, hi, step="mid", alpha=0.3,
-                                color=colors[variant], label=variant)
+                ax.fill_between(
+                    centers,
+                    lo,
+                    hi,
+                    step="mid",
+                    alpha=0.3,
+                    color=colors[variant],
+                    label=variant,
+                )
                 ax.step(centers, mid, where="mid", color=colors[variant], lw=0.8)
             ax.axhline(1.0, color="k", lw=0.8)
             ax.set(xlabel=name, ylabel="surrogate / truth (68%)", xscale="log")

@@ -19,9 +19,18 @@ def setup(fontsize: int = FONTSIZE, usetex="auto"):
     plt.rc("font", family="serif", size=fontsize, serif="Charter")
     plt.rc("text", usetex=bool(usetex))
     if usetex:
-        plt.rc("text.latex", preamble=r"\usepackage{amsmath}\usepackage[bitstream-charter]{mathdesign}")
+        plt.rc(
+            "text.latex",
+            preamble=r"\usepackage{amsmath}\usepackage[bitstream-charter]{mathdesign}",
+        )
     # titles 0.4 em above the frame, as in the figures drawn at 18 pt and scaled down in the paper
-    plt.rc("axes", titlesize=fontsize, labelsize=fontsize, linewidth=0.6, titlepad=0.4 * fontsize)
+    plt.rc(
+        "axes",
+        titlesize=fontsize,
+        labelsize=fontsize,
+        linewidth=0.6,
+        titlepad=0.4 * fontsize,
+    )
     for ax in ("xtick", "ytick"):
         plt.rc(ax, labelsize=fontsize)
         plt.rc(f"{ax}.major", width=0.6, size=3)

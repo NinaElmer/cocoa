@@ -37,8 +37,14 @@ import numpy as np
 
 from cocoa.data import momenta_of_split
 
-STAGE_NAMES = {1: "surrogate", 2: "width", 3: "correlations", 4: "conditioning", 5: "width refit",
-               6: "kernel"}
+STAGE_NAMES = {
+    1: "surrogate",
+    2: "width",
+    3: "correlations",
+    4: "conditioning",
+    5: "width refit",
+    6: "kernel",
+}
 # step of the paper that each stage belongs to: 1 surrogate, 2 width, 3 conditioning, 4 local correlations
 PAPER_STEPS = {1: 1, 2: 2, 3: 3, 4: 3, 5: 3, 6: 4}
 
@@ -49,7 +55,9 @@ def stage_dir(run_dir: str, stage: int) -> str:
 
 def stage_done(run_dir: str, stage: int) -> bool:
     d = stage_dir(run_dir, stage)
-    return all(os.path.exists(os.path.join(d, f"{s}.npz")) for s in ("train", "valid", "test"))
+    return all(
+        os.path.exists(os.path.join(d, f"{s}.npz")) for s in ("train", "valid", "test")
+    )
 
 
 def latest_stage(run_dir: str) -> int:
@@ -78,12 +86,17 @@ def load_prep(run_dir: str) -> dict:
         prep[k] = prep[k].item()
     prep["data_file"] = str(prep["data_file"])
     for s in ("train", "valid", "test"):
-        prep[f"{s}_start"], prep[f"{s}_stop"] = int(prep[f"{s}_start"]), int(prep[f"{s}_stop"])
+        prep[f"{s}_start"], prep[f"{s}_stop"] = int(prep[f"{s}_start"]), int(
+            prep[f"{s}_stop"]
+        )
     return prep
 
 
 def save_prep(run_dir: str, prep: dict):
-    np.savez(os.path.join(run_dir, "preprocessing.npz"), **{k: np.asarray(v) for k, v in prep.items()})
+    np.savez(
+        os.path.join(run_dir, "preprocessing.npz"),
+        **{k: np.asarray(v) for k, v in prep.items()},
+    )
 
 
 def load_targets(run_dir: str, split: str) -> np.ndarray:
@@ -101,7 +114,9 @@ def member_factor(out: dict):
     return (sigma * out["rho"])[..., None] * out["loading"].astype(np.float64)
 
 
-def load_run(run_dir: str, stage=None, split: str = "test", data_file=None, momenta=True) -> dict:
+def load_run(
+    run_dir: str, stage=None, split: str = "test", data_file=None, momenta=True
+) -> dict:
     """
     Predictive model of one stage on one split, in the layout used by cocoa.coverage:
     mu and sigma2 [N, M], factor [N, M, R] or None, y_true [N], the four-momenta and the
@@ -150,11 +165,19 @@ def load_surrogate(run_dir: str, device: str = "cpu", chunk: int = 65536):
     from cocoa.likelihood import n_outputs
     from cocoa.nets import EnsembleMLP, predict
 
-    saved = torch.load(os.path.join(stage_dir(run_dir, 1), "model.pt"), map_location=device)
+    saved = torch.load(
+        os.path.join(stage_dir(run_dir, 1), "model.pt"), map_location=device
+    )
     p = saved["config"]
     dtype = torch.float64 if p["dtype"] == "float64" else torch.float32
-    net = EnsembleMLP(saved["n_in"], n_outputs(p["rank"]), p["layers"], p["units"], p["members"],
-                      p["activation"]).to(device, dtype)
+    net = EnsembleMLP(
+        saved["n_in"],
+        n_outputs(p["rank"]),
+        p["layers"],
+        p["units"],
+        p["members"],
+        p["activation"],
+    ).to(device, dtype)
     net.load_state_dict(saved["state"])
     prep = load_prep(run_dir)
 

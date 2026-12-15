@@ -64,8 +64,14 @@ def _make(out, WIDTH, STEPS, AMP, FREQ):
         return np.sin(2.5 * x) * np.exp(-0.3 * x) + AMP * np.sin(FREQ * x + 0.5)
 
     # exact training labels, sparser at large x
-    x_train = np.sort(np.concatenate([rng.uniform(0, 2.4, int(0.9 * N_TRAIN)),
-                                      rng.uniform(2.4, 3.0, N_TRAIN - int(0.9 * N_TRAIN))]))
+    x_train = np.sort(
+        np.concatenate(
+            [
+                rng.uniform(0, 2.4, int(0.9 * N_TRAIN)),
+                rng.uniform(2.4, 3.0, N_TRAIN - int(0.9 * N_TRAIN)),
+            ]
+        )
+    )
     y_train = truth(x_train)
     x_grid = np.linspace(0, 3, 600)
     xt = torch.tensor(x_train)[:, None]
@@ -88,19 +94,24 @@ def _make(out, WIDTH, STEPS, AMP, FREQ):
 
     # stage 2: width network on the residuals of the trained surrogate
     sig_net = mlp(1)
-    fit(sig_net, lambda: (0.5 * r_train**2 / sig_net(xt).squeeze(-1).exp()
-                          + 0.5 * sig_net(xt).squeeze(-1)).mean(), 3000)
-
+    fit(
+        sig_net,
+        lambda: (
+            0.5 * r_train**2 / sig_net(xt).squeeze(-1).exp()
+            + 0.5 * sig_net(xt).squeeze(-1)
+        ).mean(),
+        3000,
+    )
 
     def logs2(x):
         return sig_net(x).squeeze(-1)
 
-
     # stage 3: correlation network with the width fixed, batch likelihood with Sigma = D + F F^T
     corr_net = mlp(1 + RANK)
     with torch.no_grad():
-        corr_net[-1].bias[0] = float(np.log(0.1 / 0.85))  # rho = 0.1 at the start, as in cocoa
-
+        corr_net[-1].bias[0] = float(
+            np.log(0.1 / 0.85)
+        )  # rho = 0.1 at the start, as in cocoa
 
     def factor(x):
         out = corr_net(x)
@@ -111,13 +122,13 @@ def _make(out, WIDTH, STEPS, AMP, FREQ):
         d = s**2 * (1 - rho**2)
         return f, d
 
-
     def corr_loss():
         idx = torch.randperm(N_TRAIN)[:128]
         f, d = factor(xt[idx])
-        dist = torch.distributions.LowRankMultivariateNormal(torch.zeros(len(idx)), f, d)
+        dist = torch.distributions.LowRankMultivariateNormal(
+            torch.zeros(len(idx)), f, d
+        )
         return -dist.log_prob(r_train[idx]) / len(idx)
-
 
     fit(corr_net, corr_loss, 3000)
 
@@ -134,8 +145,14 @@ def _make(out, WIDTH, STEPS, AMP, FREQ):
 
     # stage 5: refit the width on the corrected residuals
     ref_net = mlp(1)
-    fit(ref_net, lambda: (0.5 * r_cond_train**2 / ref_net(xt).squeeze(-1).exp()
-                          + 0.5 * ref_net(xt).squeeze(-1)).mean(), 3000)
+    fit(
+        ref_net,
+        lambda: (
+            0.5 * r_cond_train**2 / ref_net(xt).squeeze(-1).exp()
+            + 0.5 * ref_net(xt).squeeze(-1)
+        ).mean(),
+        3000,
+    )
 
     with torch.no_grad():
         s_g = (0.5 * logs2(xg)).exp().numpy()
@@ -144,7 +161,14 @@ def _make(out, WIDTH, STEPS, AMP, FREQ):
 
     # ------------------------------------------------------------------ plot
     c_pred, c_sig, c_corr, c_cond = "#2a9d55", "#e07b00", "#1f5fbf", "#8a3ab9"
-    fig, axs = plt.subplots(2, 4, figsize=(TEXTWIDTH, 0.46 * TEXTWIDTH), sharex=True, sharey="row", gridspec_kw=dict(height_ratios=[1.6, 1], hspace=0))
+    fig, axs = plt.subplots(
+        2,
+        4,
+        figsize=(TEXTWIDTH, 0.46 * TEXTWIDTH),
+        sharex=True,
+        sharey="row",
+        gridspec_kw=dict(height_ratios=[1.6, 1], hspace=0),
+    )
     xs = x_grid
     f_true = truth(xs)
     r = r_grid.numpy()
@@ -159,20 +183,45 @@ def _make(out, WIDTH, STEPS, AMP, FREQ):
         (mu, s_g, c_sig, c_pred, r"$A_\mathrm{NN}$"),
         (mu_cond, s_ref, c_cond, c_cond, r"$A'_\mathrm{NN} \pm \sigma'$"),
     ]
-    titles = ["Stage 1: surrogate", "Stage 2: width", "Stage 3: correlations", "Stages 4, 5: conditioning"]
+    titles = [
+        "Stage 1: surrogate",
+        "Stage 2: width",
+        "Stage 3: correlations",
+        "Stages 4, 5: conditioning",
+    ]
     for j, (m, s, cband, cline, lab) in enumerate(panels):
         ax = axs[0, j]
         ax.plot(xs, f_true, color="black", lw=1.2, label=r"$A_\mathrm{true}$")
         if j == 0:
-            ax.scatter(x_train[::3], y_train[::3], s=2, color="grey", zorder=3, label="training points")
+            ax.scatter(
+                x_train[::3],
+                y_train[::3],
+                s=2,
+                color="grey",
+                zorder=3,
+                label="training points",
+            )
             for k, mm in enumerate(mem_grid.numpy()):
-                ax.plot(xs, mm, color=c_pred, lw=0.6, alpha=0.5, label="members" if k == 0 else None)
+                ax.plot(
+                    xs,
+                    mm,
+                    color=c_pred,
+                    lw=0.6,
+                    alpha=0.5,
+                    label="members" if k == 0 else None,
+                )
         if s is not None and j != 2:
             ax.fill_between(xs, m - s, m + s, color=cband, alpha=0.35, lw=0)
         if j == 2:
             for k, d in enumerate(draws):
-                ax.plot(xs, mu + d, color=c_corr, lw=0.8, alpha=0.8,
-                        label=r"$A_\mathrm{NN} + \sum_a F_a z_a$" if k == 0 else None)
+                ax.plot(
+                    xs,
+                    mu + d,
+                    color=c_corr,
+                    lw=0.8,
+                    alpha=0.8,
+                    label=r"$A_\mathrm{NN} + \sum_a F_a z_a$" if k == 0 else None,
+                )
         ax.plot(xs, m, color=cline, lw=1.4, label=lab)
         ax.set_title(titles[j], fontsize=FONTSIZE - 1)
 
@@ -206,8 +255,17 @@ def _make(out, WIDTH, STEPS, AMP, FREQ):
             if lab not in handles:
                 handles[lab] = h
                 labels.append(lab)
-    fig.legend([handles[lab] for lab in labels], labels, loc="lower center", ncol=len(labels), bbox_to_anchor=(0.5, -0.01),
-               handlelength=1.2, handletextpad=0.5, columnspacing=1.0, markerscale=2)
+    fig.legend(
+        [handles[lab] for lab in labels],
+        labels,
+        loc="lower center",
+        ncol=len(labels),
+        bbox_to_anchor=(0.5, -0.01),
+        handlelength=1.2,
+        handletextpad=0.5,
+        columnspacing=1.0,
+        markerscale=2,
+    )
     for ax in axs.flat:
         ax.set_xticks([])
         ax.set_yticks([])
@@ -215,5 +273,7 @@ def _make(out, WIDTH, STEPS, AMP, FREQ):
     fig.subplots_adjust(hspace=0)
     fig.savefig(out)
     plt.close(fig)
-    print(f"rms residual train {r_train.pow(2).mean().sqrt():.4f} -> {r_cond_train.pow(2).mean().sqrt():.4f}, "
-          f"grid {r_grid.pow(2).mean().sqrt():.4f} -> {r_cond_grid.pow(2).mean().sqrt():.4f}")
+    print(
+        f"rms residual train {r_train.pow(2).mean().sqrt():.4f} -> {r_cond_train.pow(2).mean().sqrt():.4f}, "
+        f"grid {r_grid.pow(2).mean().sqrt():.4f} -> {r_cond_grid.pow(2).mean().sqrt():.4f}"
+    )

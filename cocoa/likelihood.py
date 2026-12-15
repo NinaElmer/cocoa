@@ -92,14 +92,16 @@ def nll(residual, logs2, fac=None):
     n = residual.shape[-1]
     s2 = torch.exp(logs2)
     d = (s2 - fac.pow(2).sum(-1)).clamp_min(1.0e-12 * s2)
-    w = fac / d[..., None]                                    # D^-1 F
+    w = fac / d[..., None]  # D^-1 F
     eye = torch.eye(fac.shape[-1], dtype=fac.dtype, device=fac.device)
-    m = eye + fac.transpose(-1, -2) @ w                      # I + F^T D^-1 F
+    m = eye + fac.transpose(-1, -2) @ w  # I + F^T D^-1 F
     chol = torch.linalg.cholesky(m)
-    v = (w.transpose(-1, -2) @ residual[..., None])          # F^T D^-1 r
+    v = w.transpose(-1, -2) @ residual[..., None]  # F^T D^-1 r
     v = torch.linalg.solve_triangular(chol, v, upper=False)
     quad = (residual.pow(2) / d).sum(-1) - v.pow(2).sum((-2, -1))
-    logdet = torch.log(d).sum(-1) + 2.0 * torch.log(torch.diagonal(chol, dim1=-2, dim2=-1)).sum(-1)
+    logdet = torch.log(d).sum(-1) + 2.0 * torch.log(
+        torch.diagonal(chol, dim1=-2, dim2=-1)
+    ).sum(-1)
     return 0.5 * (quad + logdet) / n + 0.5 * LOG_2PI
 
 

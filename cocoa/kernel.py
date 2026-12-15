@@ -48,18 +48,34 @@ def physical_coordinates(momenta: np.ndarray) -> np.ndarray:
     particles are taken massless.
     """
     pairs = list(itertools.combinations(range(momenta.shape[1]), 2))
-    s = np.stack([2.0 * (momenta[:, k, 0] * momenta[:, l, 0] - (momenta[:, k, 1:] * momenta[:, l, 1:]).sum(-1))
-                  for k, l in pairs], axis=1)
+    s = np.stack(
+        [
+            2.0
+            * (
+                momenta[:, k, 0] * momenta[:, l, 0]
+                - (momenta[:, k, 1:] * momenta[:, l, 1:]).sum(-1)
+            )
+            for k, l in pairs
+        ],
+        axis=1,
+    )
     shat = s[:, 0]
     p = momenta[:, 0] + momenta[:, 1]
     y = 0.5 * np.log((p[:, 0] + p[:, 3]) / (p[:, 0] - p[:, 3]))
     phi = np.arctan2(momenta[:, 2, 2], momenta[:, 2, 1])
-    return np.column_stack([np.log(s[:, 1:] / shat[:, None]), np.log(shat), y, np.cos(phi), np.sin(phi)])
+    return np.column_stack(
+        [np.log(s[:, 1:] / shat[:, None]), np.log(shat), y, np.cos(phi), np.sin(phi)]
+    )
 
 
 def coordinate_names(n_particles: int = 5):
     pairs = list(itertools.combinations(range(n_particles), 2))[1:]
-    return [f"log s{k}{l}/s_hat" for k, l in pairs] + ["log s_hat", "y", "cos phi2", "sin phi2"]
+    return [f"log s{k}{l}/s_hat" for k, l in pairs] + [
+        "log s_hat",
+        "y",
+        "cos phi2",
+        "sin phi2",
+    ]
 
 
 class Kernel:
@@ -76,7 +92,9 @@ class Kernel:
 
     @classmethod
     def diagonal(cls, lengths, mean, std, **kw) -> "Kernel":
-        return cls(np.diag(1.0 / np.asarray(lengths, dtype=np.float64)), mean, std, **kw)
+        return cls(
+            np.diag(1.0 / np.asarray(lengths, dtype=np.float64)), mean, std, **kw
+        )
 
     @property
     def dim(self) -> int:
@@ -85,7 +103,7 @@ class Kernel:
     @property
     def lengths(self) -> np.ndarray:
         """Length along each standardised coordinate, with all others fixed."""
-        return 1.0 / np.sqrt((self.metric ** 2).sum(0))
+        return 1.0 / np.sqrt((self.metric**2).sum(0))
 
     def scaled(self, momenta: np.ndarray) -> np.ndarray:
         """Coordinates L u, in which c = exp(-|v - v'|^2 / 2)."""
@@ -100,32 +118,49 @@ class Kernel:
         return np.exp(-0.5 * ((ua - ub) ** 2).sum(-1))
 
     def save(self, path: str):
-        np.savez(path, metric=self.metric, lengths=self.lengths, mean=self.mean, std=self.std,
-                 base_stage=self.base_stage, n_features=self.n_features)
+        np.savez(
+            path,
+            metric=self.metric,
+            lengths=self.lengths,
+            mean=self.mean,
+            std=self.std,
+            base_stage=self.base_stage,
+            n_features=self.n_features,
+        )
 
     @classmethod
     def load(cls, run_dir: str) -> "Kernel":
         with np.load(os.path.join(run_dir, "stage6", "kernel.npz")) as f:
             metric = f["metric"] if "metric" in f.files else np.diag(1.0 / f["lengths"])
-            return cls(metric, f["mean"], f["std"], int(f["base_stage"]), int(f["n_features"]))
+            return cls(
+                metric, f["mean"], f["std"], int(f["base_stage"]), int(f["n_features"])
+            )
 
 
 # ------------------------------------------------------------------ fit
 
 
-def neighbour_pairs(u: np.ndarray, neighbours: int, anchors, rng, device="cpu", chunk: int = 512):
+def neighbour_pairs(
+    u: np.ndarray, neighbours: int, anchors, rng, device="cpu", chunk: int = 512
+):
     """
     Index pairs (i, j) of `neighbours` nearest neighbours j of every anchor point i, among all
     points, in the Euclidean distance of u. anchors: number of random anchor points, None for all.
     """
     n = len(u)
-    idx = np.arange(n) if anchors is None or anchors >= n else np.sort(rng.choice(n, int(anchors), replace=False))
+    idx = (
+        np.arange(n)
+        if anchors is None or anchors >= n
+        else np.sort(rng.choice(n, int(anchors), replace=False))
+    )
     x = torch.as_tensor(u, dtype=torch.float32, device=device)
     nbr = []
     for start in range(0, len(idx), chunk):
-        rows = torch.as_tensor(idx[start:start + chunk], device=device)
+        rows = torch.as_tensor(idx[start : start + chunk], device=device)
         d = torch.cdist(x[rows], x)
-        d[torch.arange(len(rows), device=device), rows] = float("inf")     # not the point itself
+        d[torch.arange(len(rows), device=device), rows] = float(
+            "inf"
+        )  # not the point itself
         nbr.append(torch.topk(d, neighbours, largest=False).indices.cpu())
     j = torch.cat(nbr).reshape(-1).numpy()
     return np.repeat(idx, neighbours), j
@@ -142,7 +177,7 @@ def pair_terms(i, j, residual, sigma2, fac=None, clip: float = 4.0):
         a = np.zeros(len(i))
         b = np.ones(len(i))
     else:
-        d = np.clip(sigma2 - (fac ** 2).sum(-1), 0.0, None)
+        d = np.clip(sigma2 - (fac**2).sum(-1), 0.0, None)
         a = (fac[i] * fac[j]).sum(-1) / (sigma[i] * sigma[j])
         b = np.sqrt(d[i] * d[j]) / (sigma[i] * sigma[j])
     return t[i], t[j], a, b
@@ -151,11 +186,22 @@ def pair_terms(i, j, residual, sigma2, fac=None, clip: float = 4.0):
 def pair_nll(c, ti, tj, a, b):
     """Mean bivariate normal NLL of the pairs, without the constant log 2 pi."""
     rho = (a + b * c).clamp(-0.999, 0.999)
-    return (0.5 * torch.log1p(-rho ** 2) + (ti ** 2 - 2 * rho * ti * tj + tj ** 2) / (2 * (1 - rho ** 2))).mean()
+    return (
+        0.5 * torch.log1p(-(rho**2))
+        + (ti**2 - 2 * rho * ti * tj + tj**2) / (2 * (1 - rho**2))
+    ).mean()
 
 
-def fit_metric(u, pairs, terms, full: bool = False, steps: int = 500, lr: float = 0.05, init: float = 0.5,
-               device="cpu"):
+def fit_metric(
+    u,
+    pairs,
+    terms,
+    full: bool = False,
+    steps: int = 500,
+    lr: float = 0.05,
+    init: float = 0.5,
+    device="cpu",
+):
     """
     Metric L of the Gaussian kernel in the coordinates u that minimises the pair likelihood, first
     diagonal, then, if full, lower triangular starting from the diagonal one.
@@ -163,8 +209,10 @@ def fit_metric(u, pairs, terms, full: bool = False, steps: int = 500, lr: float 
     """
     i, j = pairs
     dx = torch.as_tensor(u[i] - u[j], dtype=torch.float64, device=device)
-    dx2 = dx ** 2
-    ti, tj, a, b = (torch.as_tensor(v, dtype=torch.float64, device=device) for v in terms)
+    dx2 = dx**2
+    ti, tj, a, b = (
+        torch.as_tensor(v, dtype=torch.float64, device=device) for v in terms
+    )
 
     def run(params, r2):
         opt = torch.optim.Adam(params, lr=lr)
@@ -174,11 +222,23 @@ def fit_metric(u, pairs, terms, full: bool = False, steps: int = 500, lr: float 
             loss.backward()
             opt.step()
 
-    log_l = torch.full((u.shape[1],), float(np.log(init)), dtype=torch.float64, device=device, requires_grad=True)
+    log_l = torch.full(
+        (u.shape[1],),
+        float(np.log(init)),
+        dtype=torch.float64,
+        device=device,
+        requires_grad=True,
+    )
     run([log_l], lambda: (dx2 * torch.exp(-2 * log_l)).sum(1))
     if full:
         diag = (-log_l).detach().clone().requires_grad_(True)
-        lower = torch.zeros(u.shape[1], u.shape[1], dtype=torch.float64, device=device, requires_grad=True)
+        lower = torch.zeros(
+            u.shape[1],
+            u.shape[1],
+            dtype=torch.float64,
+            device=device,
+            requires_grad=True,
+        )
 
         def metric():
             return torch.tril(lower, -1) + torch.diag(torch.exp(diag))
@@ -188,12 +248,16 @@ def fit_metric(u, pairs, terms, full: bool = False, steps: int = 500, lr: float 
     else:
         L = torch.diag(torch.exp(-log_l)).detach()
     with torch.no_grad():
-        final = pair_nll(torch.exp(-0.5 * (dx @ L.T).pow(2).sum(1)), ti, tj, a, b).item()
+        final = pair_nll(
+            torch.exp(-0.5 * (dx @ L.T).pow(2).sum(1)), ti, tj, a, b
+        ).item()
         none = pair_nll(torch.zeros_like(ti), ti, tj, a, b).item()
     return L.cpu().numpy(), final, none
 
 
-def fit_lengths(u, pairs, terms, steps: int = 500, lr: float = 0.05, init: float = 0.5, device="cpu"):
+def fit_lengths(
+    u, pairs, terms, steps: int = 500, lr: float = 0.05, init: float = 0.5, device="cpu"
+):
     """Diagonal fit, the lengths l_k and the mean pair NLL with the kernel and without."""
     L, final, none = fit_metric(u, pairs, terms, False, steps, lr, init, device)
     return 1.0 / np.diag(L), final, none
@@ -204,10 +268,15 @@ def pair_score(u_scaled, pairs, terms):
     i, j = pairs
     c = torch.as_tensor(Kernel.corr(u_scaled[i], u_scaled[j]))
     ti, tj, a, b = (torch.as_tensor(v, dtype=torch.float64) for v in terms)
-    return pair_nll(c, ti, tj, a, b).item(), pair_nll(torch.zeros_like(c), ti, tj, a, b).item()
+    return (
+        pair_nll(c, ti, tj, a, b).item(),
+        pair_nll(torch.zeros_like(c), ti, tj, a, b).item(),
+    )
 
 
-def variance_growth(u_scaled: np.ndarray, sd: np.ndarray, n_rows: int, rng, chunk: int = 256) -> float:
+def variance_growth(
+    u_scaled: np.ndarray, sd: np.ndarray, n_rows: int, rng, chunk: int = 256
+) -> float:
     """
     Relative growth of the variance of the sum over all points of a sample through the kernel,
 
@@ -218,12 +287,12 @@ def variance_growth(u_scaled: np.ndarray, sd: np.ndarray, n_rows: int, rng, chun
     noise even if a few large widths dominate. For a sample that fills the same region more densely,
     G grows in proportion to the number of points.
     """
-    w2 = sd ** 2 / (sd ** 2).sum()
+    w2 = sd**2 / (sd**2).sum()
     rows = rng.choice(len(sd), n_rows, replace=True, p=w2)
     x, w = torch.as_tensor(u_scaled), torch.as_tensor(sd, dtype=torch.float64)
     total = 0.0
     for start in range(0, len(rows), chunk):
-        r = torch.as_tensor(rows[start:start + chunk])
+        r = torch.as_tensor(rows[start : start + chunk])
         c = torch.exp(-0.5 * torch.cdist(x[r], x) ** 2)
         total += float(((c @ w - w[r]) / w[r]).sum())
     return total / len(rows)
@@ -251,9 +320,13 @@ class FourierFeatures:
         phi = np.cos(u_scaled @ self.omega + self.phase)
         return phi / np.linalg.norm(phi, axis=1, keepdims=True)
 
-    def noise(self, u_scaled: np.ndarray, w: np.ndarray, chunk: int = 4096) -> np.ndarray:
+    def noise(
+        self, u_scaled: np.ndarray, w: np.ndarray, chunk: int = 4096
+    ) -> np.ndarray:
         """g [N, K] = phi(u) w for weights w [M, K], in chunks of points."""
-        return np.concatenate([self(u_scaled[s:s + chunk]) @ w for s in range(0, len(u_scaled), chunk)])
+        return np.concatenate(
+            [self(u_scaled[s : s + chunk]) @ w for s in range(0, len(u_scaled), chunk)]
+        )
 
 
 def replica_draws(seed: int, replicas, n_features: int, rank: int):

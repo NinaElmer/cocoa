@@ -32,9 +32,13 @@ def histories(run_dir: str) -> list:
     """(stage, label, history) for every history file of the run, in stage order."""
     out = []
     for stage in range(1, 6):
-        for path in sorted(glob.glob(os.path.join(run_dir, f"stage{stage}", "history*.csv"))):
-            name = os.path.basename(path)[len("history"):-len(".csv")].lstrip("_")
-            label = f"stage {stage}, {STAGE_NAMES[stage]}" + (f", restart {name}" if name else "")
+        for path in sorted(
+            glob.glob(os.path.join(run_dir, f"stage{stage}", "history*.csv"))
+        ):
+            name = os.path.basename(path)[len("history") : -len(".csv")].lstrip("_")
+            label = f"stage {stage}, {STAGE_NAMES[stage]}" + (
+                f", restart {name}" if name else ""
+            )
             out.append((stage, label, read_history(path)))
     return out
 
@@ -53,12 +57,16 @@ def report(label: str, h: dict, late: float = 0.2, threshold: float = 0.02) -> s
     early = ok & (epoch < (1.0 - late) * n)
     gain = np.min(valid[early]) - np.min(valid[ok]) if early.any() else np.nan
     flag = "  <- still falling, more epochs may help" if gain > threshold else ""
-    return (f"{label}: best validation loss {np.min(valid[ok]):+.5f} at epoch {best + 1} of {n}, "
-            f"gain in the last {int(100 * late)}% of epochs {gain:.4f}{flag}")
+    return (
+        f"{label}: best validation loss {np.min(valid[ok]):+.5f} at epoch {best + 1} of {n}, "
+        f"gain in the last {int(100 * late)}% of epochs {gain:.4f}{flag}"
+    )
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Plot the training curves of a cocoa-run directory")
+    parser = argparse.ArgumentParser(
+        description="Plot the training curves of a cocoa-run directory"
+    )
     parser.add_argument("run_dir")
     args = parser.parse_args(argv)
 
@@ -66,21 +74,48 @@ def main(argv=None):
     if not items:
         raise FileNotFoundError(f"no history files in {args.run_dir}")
     stages = sorted({s for s, _, _ in items})
-    fig, axs = plt.subplots(1, len(stages), figsize=(4.2 * len(stages), 3.6), squeeze=False)
+    fig, axs = plt.subplots(
+        1, len(stages), figsize=(4.2 * len(stages), 3.6), squeeze=False
+    )
     for ax, stage in zip(axs[0], stages):
         for k, (_, label, h) in enumerate(i for i in items if i[0] == stage):
             epoch = h["epoch"] + 1
             ok = np.isfinite(h["valid_loss"])
             ax.plot(epoch, h["train_loss"], color=f"C{k}", lw=1.0, ls="--")
-            ax.plot(epoch[ok], h["valid_loss"][ok], color=f"C{k}", lw=1.2, label=label.split(", ")[-1])
+            ax.plot(
+                epoch[ok],
+                h["valid_loss"][ok],
+                color=f"C{k}",
+                lw=1.2,
+                label=label.split(", ")[-1],
+            )
             best = np.nanargmin(h["valid_loss"])
             ax.plot(epoch[best], h["valid_loss"][best], "o", color=f"C{k}", ms=4)
             print(report(label, h))
-        lo = min(np.nanmin(h[k]) for s, _, h in items if s == stage for k in ("train_loss", "valid_loss"))
-        hi = max(np.nanpercentile(h[k], 90) for s, _, h in items if s == stage for k in ("train_loss", "valid_loss"))
-        ax.set(xlabel="epoch", ylabel="loss per point", title=f"stage {stage}: {STAGE_NAMES[stage]}",
-               ylim=(lo - 0.05 * (hi - lo), hi))
-        ax.legend(fontsize=8, frameon=False, title="solid valid, dashed train", title_fontsize=8)
+        lo = min(
+            np.nanmin(h[k])
+            for s, _, h in items
+            if s == stage
+            for k in ("train_loss", "valid_loss")
+        )
+        hi = max(
+            np.nanpercentile(h[k], 90)
+            for s, _, h in items
+            if s == stage
+            for k in ("train_loss", "valid_loss")
+        )
+        ax.set(
+            xlabel="epoch",
+            ylabel="loss per point",
+            title=f"stage {stage}: {STAGE_NAMES[stage]}",
+            ylim=(lo - 0.05 * (hi - lo), hi),
+        )
+        ax.legend(
+            fontsize=8,
+            frameon=False,
+            title="solid valid, dashed train",
+            title_fontsize=8,
+        )
     fig.tight_layout()
     out = os.path.join(args.run_dir, "history.pdf")
     fig.savefig(out)

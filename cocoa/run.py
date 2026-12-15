@@ -45,7 +45,9 @@ def resolve_device(name: str) -> str:
 def prepare_run_dir(cfg: dict) -> str:
     first = cfg["stages"][0]
     if cfg["run_dir"] and cfg["from_run"]:
-        raise ValueError("give either run_dir or from_run, not both (set the other to null)")
+        raise ValueError(
+            "give either run_dir or from_run, not both (set the other to null)"
+        )
     if cfg["run_dir"]:
         run_dir = cfg["run_dir"]
         if not os.path.isdir(run_dir):
@@ -81,7 +83,8 @@ def clear_stages(run_dir: str, first: int):
             shutil.rmtree(d)
             removed.append(os.path.basename(d))
         for path in glob.glob(os.path.join(run_dir, f"*_stage{stage}.*")) + glob.glob(
-                os.path.join(run_dir, f"*_stage{stage}_*")):
+            os.path.join(run_dir, f"*_stage{stage}_*")
+        ):
             os.remove(path)
             removed.append(os.path.basename(path))
         if removed:
@@ -90,10 +93,18 @@ def clear_stages(run_dir: str, first: int):
 
 def run(argv=None) -> str:
     """Run the requested stages and return the run directory."""
-    parser = argparse.ArgumentParser(description="Run the stages of CoCoA from a runcard")
+    parser = argparse.ArgumentParser(
+        description="Run the stages of CoCoA from a runcard"
+    )
     parser.add_argument("runcard", nargs="?", help="yaml runcard, see configs/")
-    parser.add_argument("-o", "--override", action="append", default=[], metavar="KEY=VALUE",
-                        help="override a runcard entry, e.g. -o predictor.rank=8 -o stages=1,2")
+    parser.add_argument(
+        "-o",
+        "--override",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="override a runcard entry, e.g. -o predictor.rank=8 -o stages=1,2",
+    )
     args = parser.parse_args(argv)
     # tiny optimizer states become subnormal late in training and slow down CPUs
     torch.set_flush_denormal(True)
@@ -117,26 +128,43 @@ def run(argv=None) -> str:
     else:
         prep = None
     data_cfg = cfg["data"]
-    splits, prep = load_data(data_cfg["file"], data_cfg["n_events"], data_cfg["split_fractions"], prep,
-                             data_cfg.get("head_fraction", 0.0))
+    splits, prep = load_data(
+        data_cfg["file"],
+        data_cfg["n_events"],
+        data_cfg["split_fractions"],
+        prep,
+        data_cfg.get("head_fraction", 0.0),
+    )
     if not os.path.exists(params_file):
         io.save_prep(run_dir, prep)
-        np.savez(os.path.join(run_dir, "targets.npz"), **{s: splits[s]["y"] for s in ("train", "valid", "test")})
+        np.savez(
+            os.path.join(run_dir, "targets.npz"),
+            **{s: splits[s]["y"] for s in ("train", "valid", "test")},
+        )
         dump(cfg, params_file)
 
     print(f"INFO: run directory {run_dir}")
-    print(f"INFO: device {device}, stages {cfg['stages']}, "
-          + ", ".join(f"{s} {len(splits[s]['y'])}" for s in ("train", "valid", "test")), flush=True)
+    print(
+        f"INFO: device {device}, stages {cfg['stages']}, "
+        + ", ".join(f"{s} {len(splits[s]['y'])}" for s in ("train", "valid", "test")),
+        flush=True,
+    )
     if splits["fit"] is not splits["train"]:
-        print(f"INFO: stages 1 to 4 fit on {len(splits['fit']['y'])} training points, stages 5 and 6 on the "
-              f"{len(splits['train']['y'])} held-out training points", flush=True)
+        print(
+            f"INFO: stages 1 to 4 fit on {len(splits['fit']['y'])} training points, stages 5 and 6 on the "
+            f"{len(splits['train']['y'])} held-out training points",
+            flush=True,
+        )
     ctx = Context(cfg, run_dir, device, splits)
     clear_stages(run_dir, cfg["stages"][0])
     for stage in cfg["stages"]:
         torch.manual_seed(int(cfg["seed"]) + stage)
         np.random.seed(int(cfg["seed"]) + stage)
         t0 = time.time()
-        print(f"\n==== stage {stage}: {io.STAGE_NAMES[stage]} (paper step {io.PAPER_STEPS[stage]})", flush=True)
+        print(
+            f"\n==== stage {stage}: {io.STAGE_NAMES[stage]} (paper step {io.PAPER_STEPS[stage]})",
+            flush=True,
+        )
         STAGES[stage](ctx)
         dump(cfg, os.path.join(io.stage_dir(run_dir, stage), "config.yaml"))
         summary(run_dir, stage, splits, prep["y_std"])
