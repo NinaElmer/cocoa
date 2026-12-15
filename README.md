@@ -7,6 +7,13 @@
 
 <h3 align="center">Calibrated Observables from Correlated Amplitude Surrogates</h3>
 
+<p align="center">
+  <a href="https://arxiv.org/abs/XXXX.XXXXX"><img src="https://img.shields.io/badge/arXiv-XXXX.XXXXX-b31b1b.svg" alt="arXiv"></a>
+  <a href="https://pytorch.org"><img src="https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&amp;logoColor=white" alt="PyTorch"></a>
+  <a href="https://github.com/psf/black"><img src="https://img.shields.io/badge/code%20style-black-000000.svg" alt="Code style: black"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+</p>
+
 We learn the error of a trained neural surrogate for scattering amplitudes from its own training residuals, including its correlations across phase space, and condition the collective part of the error on these residuals.
 This removes the learnable bias of the surrogate, and the remaining uncertainty is calibrated per phase-space point and propagates to histogram bins and sums of many events.
 The reference process is the loop-induced $gg \to \gamma\gamma g$.
@@ -254,6 +261,8 @@ To work on the code, install it in editable mode with the test dependencies:
 pip install -e ".[test]"
 pytest
 ```
+
+The code is formatted with [black](https://github.com/psf/black), run `black .` before committing.
 
 ## Citation
 
