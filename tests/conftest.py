@@ -26,10 +26,22 @@ def data_file(tmp_path_factory):
 
 def run_args(data_file, results, *extra):
     """Command-line overrides for a fast cocoa-run on the toy data."""
-    base = [f"data.file={data_file}", f"results_dir={results}", "device=cpu", "predictor.epochs=2",
-            "heads.epochs=2", "predictor.rank=3", "heads.rank=3", "heads.corr_restarts=2",
-            "predictor.layers=2", "predictor.units=16", "heads.layers=2", "heads.units=16",
-            "predictor.batch_size=256", "heads.batch_size=256"]
+    base = [
+        f"data.file={data_file}",
+        f"results_dir={results}",
+        "device=cpu",
+        "predictor.epochs=2",
+        "heads.epochs=2",
+        "predictor.rank=3",
+        "heads.rank=3",
+        "heads.corr_restarts=2",
+        "predictor.layers=2",
+        "predictor.units=16",
+        "heads.layers=2",
+        "heads.units=16",
+        "predictor.batch_size=256",
+        "heads.batch_size=256",
+    ]
     out = []
     for item in base + list(extra):
         out += ["-o", item]

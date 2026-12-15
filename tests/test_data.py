@@ -37,13 +37,24 @@ def test_load_data_keeps_preprocessing_and_shares_rows(data_file):
     np.testing.assert_allclose(prep_held["x_mean"], prep_plain["x_mean"])
     assert prep_held["y_std"] == prep_plain["y_std"]
     assert len(held["fit"]["y"]) + len(held["train"]["y"]) == len(plain["train"]["y"])
-    np.testing.assert_allclose(held["train"]["y"], plain["train"]["y"][len(held["fit"]["y"]):])
+    np.testing.assert_allclose(
+        held["train"]["y"], plain["train"]["y"][len(held["fit"]["y"]) :]
+    )
     assert prep_held["train_start"] == prep_held["fit_stop"]
 
 
 def test_run_with_held_out_rows(data_file, tmp_path):
-    run_dir = main(args(data_file, tmp_path, "data.head_fraction=0.2", "stages=[1,2,3,4,5,6]",
-                        "kernel.steps=5", "kernel.anchors=200", "kernel.features=50"))
+    run_dir = main(
+        args(
+            data_file,
+            tmp_path,
+            "data.head_fraction=0.2",
+            "stages=[1,2,3,4,5,6]",
+            "kernel.steps=5",
+            "kernel.anchors=200",
+            "kernel.features=50",
+        )
+    )
     prep = io.load_prep(run_dir)
     n_train = int(prep["train_stop"] - prep["train_start"])
     n_fit = int(prep["fit_stop"] - prep["fit_start"])
@@ -59,7 +70,9 @@ def test_run_with_held_out_rows(data_file, tmp_path):
     splits, _ = load_data(data_file, head_fraction=0.2)
     s3 = io.load_stage(run_dir, 3, "fit")
     fac = torch.as_tensor(s3["factor"], dtype=torch.float64)
-    d = torch.exp(torch.as_tensor(s3["logs2"], dtype=torch.float64)) - fac.pow(2).sum(-1)
+    d = torch.exp(torch.as_tensor(s3["logs2"], dtype=torch.float64)) - fac.pow(2).sum(
+        -1
+    )
     residual = torch.as_tensor(splits["fit"]["y"] - s3["mu"], dtype=torch.float64)
     zhat, _ = condition_latent(fac, d, residual)
     with np.load(os.path.join(io.stage_dir(run_dir, 4), "latent.npz")) as f:
@@ -72,7 +85,9 @@ def test_held_out_rows_on_a_surrogate_without_fit_outputs(data_file, tmp_path):
     first = main(args(data_file, tmp_path, "data.head_fraction=0.2", "stages=[1]"))
     fit_file = os.path.join(io.stage_dir(first, 1), "fit.npz")
     saved = io.load_stage(first, 1, "fit")
-    os.remove(fit_file)  # like a stage 1 of the first held-out runs, which did not save the fit rows
+    os.remove(
+        fit_file
+    )  # like a stage 1 of the first held-out runs, which did not save the fit rows
     second = main(args(data_file, tmp_path, f"from_run={first}", "stages=[2,3,4,5]"))
     again = io.load_stage(second, 1, "fit")
     np.testing.assert_allclose(again["mu"], saved["mu"], rtol=1e-5, atol=1e-6)

@@ -7,8 +7,17 @@ import pytest
 import torch
 
 from cocoa import coverage, io
-from cocoa.kernel import (FourierFeatures, Kernel, fit_lengths, fit_metric, neighbour_pairs, pair_terms, physical_coordinates,
-                          replica_draws, variance_growth)
+from cocoa.kernel import (
+    FourierFeatures,
+    Kernel,
+    fit_lengths,
+    fit_metric,
+    neighbour_pairs,
+    pair_terms,
+    physical_coordinates,
+    replica_draws,
+    variance_growth,
+)
 from cocoa.kernel_check import azimuth, boost_z, energy_share, rotate_final_state
 from cocoa.model import Replicas, load_predictive
 from cocoa.run import run as main
@@ -29,7 +38,7 @@ def massless_events(n, rng):
     ok &= np.abs(cos12) < 1
     p, e, x1, x2, cos12 = p[ok], e[ok], x1[ok], x2[ok], cos12[ok]
     q1 = (x1 * e)[:, None] * np.column_stack([np.ones_like(e), 0 * e, 0 * e])
-    q2 = (x2 * e)[:, None] * np.column_stack([cos12, np.sqrt(1 - cos12 ** 2), 0 * e])
+    q2 = (x2 * e)[:, None] * np.column_stack([cos12, np.sqrt(1 - cos12**2), 0 * e])
     q3 = -(q1 + q2)
     for k, q in enumerate((q1, q2, q3)):
         p[:, 2 + k, 0], p[:, 2 + k, 1:] = np.linalg.norm(q, axis=1), q
@@ -70,7 +79,9 @@ def test_pair_likelihood_recovers_lengths():
     c = Kernel.corr(u[:, None] / true, u[None] / true)
     g = np.linalg.cholesky(c + 1e-8 * np.eye(len(u))) @ rng.standard_normal(len(u))
     pairs = neighbour_pairs(u, 16, None, rng)
-    lengths, nll, none = fit_lengths(u, pairs, pair_terms(*pairs, g, np.ones(len(u))), steps=400)
+    lengths, nll, none = fit_lengths(
+        u, pairs, pair_terms(*pairs, g, np.ones(len(u))), steps=400
+    )
     assert nll < none
     np.testing.assert_allclose(lengths, true, rtol=0.2)
 
@@ -78,10 +89,12 @@ def test_pair_likelihood_recovers_lengths():
 def test_full_metric_finds_a_rotated_kernel():
     rng = np.random.default_rng(4)
     rot = np.array([[np.cos(0.6), -np.sin(0.6)], [np.sin(0.6), np.cos(0.6)]])
-    true = np.diag([1 / 0.3, 1 / 1.5]) @ rot.T                  # short along one diagonal direction
+    true = np.diag([1 / 0.3, 1 / 1.5]) @ rot.T  # short along one diagonal direction
     u = rng.uniform(0, 4, (3000, 2))
     v = u @ true.T
-    g = np.linalg.cholesky(Kernel.corr(v[:, None], v[None]) + 1e-8 * np.eye(len(u))) @ rng.standard_normal(len(u))
+    g = np.linalg.cholesky(
+        Kernel.corr(v[:, None], v[None]) + 1e-8 * np.eye(len(u))
+    ) @ rng.standard_normal(len(u))
     pairs = neighbour_pairs(u, 16, None, rng)
     terms = pair_terms(*pairs, g, np.ones(len(u)))
     L_diag, nll_diag, _ = fit_metric(u, pairs, terms, full=False, steps=300)
@@ -106,7 +119,7 @@ def test_fourier_features_reproduce_the_kernel():
     u = rng.normal(0, 1.0, (200, 4))
     ff = FourierFeatures(4, 20000, 7)
     phi = ff(u)
-    np.testing.assert_allclose((phi ** 2).sum(1), 1.0, atol=1e-12)
+    np.testing.assert_allclose((phi**2).sum(1), 1.0, atol=1e-12)
     assert np.abs(phi @ phi.T - Kernel.corr(u[:, None], u[None])).max() < 0.04
     # the same features in chunks
     w = rng.standard_normal((ff.n, 3))
@@ -115,9 +128,13 @@ def test_fourier_features_reproduce_the_kernel():
 
 def test_variance_growth_of_identical_points():
     u = np.zeros((10, 2))
-    assert variance_growth(u, np.ones(10), 10, np.random.default_rng(0)) == pytest.approx(9.0)
+    assert variance_growth(
+        u, np.ones(10), 10, np.random.default_rng(0)
+    ) == pytest.approx(9.0)
     far = np.arange(10.0)[:, None] * np.array([[100.0, 0.0]])
-    assert variance_growth(far, np.ones(10), 10, np.random.default_rng(0)) == pytest.approx(0.0, abs=1e-12)
+    assert variance_growth(
+        far, np.ones(10), 10, np.random.default_rng(0)
+    ) == pytest.approx(0.0, abs=1e-12)
 
 
 def test_replicas_do_not_depend_on_the_others():
@@ -136,11 +153,21 @@ def float32_default():
 
 
 def test_kernel_stage_predictive_and_replicas(data_file, tmp_path):
-    run_dir = main(args(data_file, tmp_path, "stages=[1,2,3,4,5,6]", "kernel.steps=50", "kernel.features=500"))
+    run_dir = main(
+        args(
+            data_file,
+            tmp_path,
+            "stages=[1,2,3,4,5,6]",
+            "kernel.steps=50",
+            "kernel.features=500",
+        )
+    )
     assert io.stage_done(run_dir, 6) and io.latest_stage(run_dir) == 6
     kern = Kernel.load(run_dir)
     assert kern.base_stage == 5 and kern.dim == 13 and np.all(kern.lengths > 0)
-    np.testing.assert_array_equal(io.load_stage(run_dir, 6, "test")["mu"], io.load_stage(run_dir, 5, "test")["mu"])
+    np.testing.assert_array_equal(
+        io.load_stage(run_dir, 6, "test")["mu"], io.load_stage(run_dir, 5, "test")["mu"]
+    )
     assert os.path.exists(os.path.join(run_dir, "stage6", "kernel.csv"))
 
     # the predictive at new points reproduces every stage at the test points
@@ -153,12 +180,18 @@ def test_kernel_stage_predictive_and_replicas(data_file, tmp_path):
         if saved["factor"] is None:
             assert pred["factor"] is None
         else:
-            np.testing.assert_allclose(pred["factor"], saved["factor"], rtol=1e-4, atol=1e-6)
+            np.testing.assert_allclose(
+                pred["factor"], saved["factor"], rtol=1e-4, atol=1e-6
+            )
 
     # a replica is the same function on any set of points
     reps = Replicas(run_dir, seed=5)
     full = reps.standardised(momenta[:40], [0, 1, 2])
-    np.testing.assert_allclose(reps.standardised(momenta[10:20], [2, 0])[:, [1, 0]], full[10:20, [0, 2]], rtol=1e-10)
+    np.testing.assert_allclose(
+        reps.standardised(momenta[10:20], [2, 0])[:, [1, 0]],
+        full[10:20, [0, 2]],
+        rtol=1e-10,
+    )
     assert not np.allclose(full[:, 0], full[:, 1])
 
     run = io.load_run(run_dir, 6)
@@ -168,11 +201,17 @@ def test_kernel_stage_predictive_and_replicas(data_file, tmp_path):
 
 
 def test_kernel_stage_on_a_heteroscedastic_surrogate(data_file, tmp_path):
-    run_dir = main(args(data_file, tmp_path, "predictor.rank=0", "stages=[1,6]", "kernel.steps=20"))
+    run_dir = main(
+        args(data_file, tmp_path, "predictor.rank=0", "stages=[1,6]", "kernel.steps=20")
+    )
     assert Kernel.load(run_dir).base_stage == 1
     out = io.load_stage(run_dir, 6, "train")
     assert out["mu"].ndim == 1 and "factor" not in out
     reps = Replicas(run_dir)
     y = reps.standardised(io.load_run(run_dir, 6)["momenta"][:5], range(200))
     pred = load_predictive(run_dir, 6)(io.load_run(run_dir, 6)["momenta"][:5])
-    np.testing.assert_allclose(y.mean(1), pred["mu"][:, 0], atol=4 * np.sqrt(np.exp(pred["logs2"][:, 0]) / 200).max())
+    np.testing.assert_allclose(
+        y.mean(1),
+        pred["mu"][:, 0],
+        atol=4 * np.sqrt(np.exp(pred["logs2"][:, 0]) / 200).max(),
+    )

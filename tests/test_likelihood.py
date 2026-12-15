@@ -37,12 +37,16 @@ def test_rank_zero_is_heteroscedastic():
     raw, y = random_model(rank=0)
     mu, logs2, rho, loading = unpack(raw, 0)
     assert rho is None and loading is None
-    expected = (0.5 * (y - mu).pow(2) / torch.exp(logs2) + 0.5 * logs2).mean(-1) + 0.5 * math.log(2 * math.pi)
+    expected = (0.5 * (y - mu).pow(2) / torch.exp(logs2) + 0.5 * logs2).mean(
+        -1
+    ) + 0.5 * math.log(2 * math.pi)
     assert torch.allclose(nll(y - mu, logs2), expected)
 
 
 def test_gate_bias_gives_rho_init():
-    _, _, rho, _ = unpack(torch.zeros(1, 5, n_outputs(2)), 2, 0.95, gate_bias(0.95, 0.1))
+    _, _, rho, _ = unpack(
+        torch.zeros(1, 5, n_outputs(2)), 2, 0.95, gate_bias(0.95, 0.1)
+    )
     assert torch.allclose(rho, torch.full_like(rho, 0.1))
 
 

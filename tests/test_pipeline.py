@@ -44,8 +44,14 @@ def test_all_stages_and_outputs(data_file, tmp_path):
     run1 = io.load_run(run_dir, 1)
     amp = io.load_surrogate(run_dir)(run1["momenta"])
     prep = io.load_prep(run_dir)
-    np.testing.assert_allclose(np.log(amp), run1["mu"].mean(1) * prep["y_std"] + prep["y_mean"], rtol=1e-6)
-    assert np.allclose(out4["mu"], out3["mu"] + out3["factor"].astype(np.float64) @ latent["zhat"], atol=1e-5)
+    np.testing.assert_allclose(
+        np.log(amp), run1["mu"].mean(1) * prep["y_std"] + prep["y_mean"], rtol=1e-6
+    )
+    assert np.allclose(
+        out4["mu"],
+        out3["mu"] + out3["factor"].astype(np.float64) @ latent["zhat"],
+        atol=1e-5,
+    )
 
 
 def test_heteroscedastic_surrogate_and_continued_run(data_file, tmp_path):
@@ -58,7 +64,11 @@ def test_heteroscedastic_surrogate_and_continued_run(data_file, tmp_path):
     # rerunning stages in place removes their old outputs and cached coverage
     stale = os.path.join(run_dir, "coverage_stage4.json")
     open(stale, "w").write("{}")
-    main(args(data_file, tmp_path, f"run_dir={run_dir}", "stages=[2,3]", "heads.epochs=3"))
+    main(
+        args(
+            data_file, tmp_path, f"run_dir={run_dir}", "stages=[2,3]", "heads.epochs=3"
+        )
+    )
     assert not os.path.exists(stale)
     assert io.stage_done(run_dir, 3) and not io.stage_done(run_dir, 4)
     assert len(open(os.path.join(run_dir, "stage2", "history.csv")).readlines()) == 4
@@ -66,10 +76,14 @@ def test_heteroscedastic_surrogate_and_continued_run(data_file, tmp_path):
 
 def test_from_run_reuses_earlier_stages(data_file, tmp_path):
     first = main(args(data_file, tmp_path, "stages=[1,2,3]"))
-    second = main(args(data_file, tmp_path, f"from_run={first}", "stages=[3,4,5]", "heads.rank=2"))
+    second = main(
+        args(data_file, tmp_path, f"from_run={first}", "stages=[3,4,5]", "heads.rank=2")
+    )
     assert second != first
-    np.testing.assert_array_equal(io.load_stage(first, 2, "test")["logs2"],
-                                  io.load_stage(second, 2, "test")["logs2"])
+    np.testing.assert_array_equal(
+        io.load_stage(first, 2, "test")["logs2"],
+        io.load_stage(second, 2, "test")["logs2"],
+    )
     assert io.load_stage(second, 5, "test")["factor"].shape[1] == 2
 
 
@@ -90,11 +104,26 @@ def test_history_plot(data_file, tmp_path, capsys):
 
 
 def test_paper_steps_in_the_log(data_file, tmp_path, capsys):
-    main(args(data_file, tmp_path, "stages=[1,2,3,4,5,6]", "data.head_fraction=0.2", "kernel.steps=5",
-              "kernel.anchors=200", "kernel.features=50"))
+    main(
+        args(
+            data_file,
+            tmp_path,
+            "stages=[1,2,3,4,5,6]",
+            "data.head_fraction=0.2",
+            "kernel.steps=5",
+            "kernel.anchors=200",
+            "kernel.features=50",
+        )
+    )
     out = capsys.readouterr().out
-    for stage, name, step in ((1, "surrogate", 1), (2, "width", 2), (3, "correlations", 3), (4, "conditioning", 3),
-                              (5, "width refit", 3), (6, "kernel", 4)):
+    for stage, name, step in (
+        (1, "surrogate", 1),
+        (2, "width", 2),
+        (3, "correlations", 3),
+        (4, "conditioning", 3),
+        (5, "width refit", 3),
+        (6, "kernel", 4),
+    ):
         assert f"==== stage {stage}: {name} (paper step {step})" in out
     assert "stages 1 to 4 fit on " in out and "stages 5 and 6 on the " in out
 
@@ -114,11 +143,29 @@ def test_paper_runcard():
     cfg = load_config(path, ["predictor.rank=0", "seed=2"])
     p, h, k = cfg["predictor"], cfg["heads"], cfg["kernel"]
     assert cfg["stages"] == [1, 2, 3, 4, 5, 6] and cfg["data"]["head_fraction"] == 0.2
-    assert (p["layers"], p["units"], p["epochs"], p["corr_warmup"], p["batch_size"]) == (5, 128, 6250, 375, 1024)
-    assert (h["layers"], h["units"], h["epochs"], h["rank"], h["corr_restarts"]) == (4, 128, 300, 128, 3)
+    assert (
+        p["layers"],
+        p["units"],
+        p["epochs"],
+        p["corr_warmup"],
+        p["batch_size"],
+    ) == (5, 128, 6250, 375, 1024)
+    assert (h["layers"], h["units"], h["epochs"], h["rank"], h["corr_restarts"]) == (
+        4,
+        128,
+        300,
+        128,
+        3,
+    )
     assert p["lr"] == h["lr"] == 2.5e-4 and p["dtype"] == h["dtype"] == "float64"
-    assert (k["anchors"], k["neighbours"], k["clip"], k["steps"], k["lr"], k["features"]) == (100000, 16, 4.0, 500,
-                                                                                                0.05, 2000)
+    assert (
+        k["anchors"],
+        k["neighbours"],
+        k["clip"],
+        k["steps"],
+        k["lr"],
+        k["features"],
+    ) == (100000, 16, 4.0, 500, 0.05, 2000)
     assert p["rank"] == 0 and cfg["seed"] == 2
 
 
@@ -136,6 +183,14 @@ def test_unknown_runcard_entries_fail():
 
 
 def test_correlation_warmup(data_file, tmp_path):
-    run_dir = main(args(data_file, tmp_path, "stages=1", "predictor.corr_warmup=1", "predictor.epochs=4"))
+    run_dir = main(
+        args(
+            data_file,
+            tmp_path,
+            "stages=1",
+            "predictor.corr_warmup=1",
+            "predictor.epochs=4",
+        )
+    )
     assert io.stage_done(run_dir, 1)
     assert len(open(os.path.join(run_dir, "stage1", "history.csv")).readlines()) == 5

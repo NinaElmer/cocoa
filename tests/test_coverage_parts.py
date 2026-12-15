@@ -6,7 +6,11 @@ from cocoa import coverage
 
 def test_pit_single_member_is_gaussian_cdf():
     rng = np.random.default_rng(0)
-    mu, s2, y = rng.normal(size=(100, 1)), np.exp(rng.normal(size=(100, 1))), rng.normal(size=100)
+    mu, s2, y = (
+        rng.normal(size=(100, 1)),
+        np.exp(rng.normal(size=(100, 1))),
+        rng.normal(size=100),
+    )
     np.testing.assert_allclose(
         coverage.pit_values(mu, s2, y), norm.cdf(y, mu[:, 0], np.sqrt(s2[:, 0]))
     )
@@ -36,7 +40,7 @@ def test_histogram_sets_partition_events():
     sets, meta = coverage.histogram_sets(obs, n_bins=10)
     assert len(sets) == len(meta) == 20
     for k in range(2):
-        idx = np.sort(np.concatenate(sets[10 * k:10 * (k + 1)]))
+        idx = np.sort(np.concatenate(sets[10 * k : 10 * (k + 1)]))
         np.testing.assert_array_equal(idx, np.arange(1000))
 
 
@@ -66,9 +70,13 @@ def test_student_t_pit_and_nll():
     mu = rng.normal(size=(n, 1))
     y = mu[:, 0] + np.sqrt(s2[:, 0]) * rng.standard_t(nu[:, 0])
     pit = coverage.pit_values(mu, s2, y, nu)
-    np.testing.assert_allclose(coverage.coverage_from_pit(pit, (0.683, 0.954)), (0.683, 0.954), atol=0.005)
+    np.testing.assert_allclose(
+        coverage.coverage_from_pit(pit, (0.683, 0.954)), (0.683, 0.954), atol=0.005
+    )
     expected = -np.mean(student.logpdf(y, nu[:, 0], mu[:, 0], np.sqrt(s2[:, 0])))
-    np.testing.assert_allclose(coverage.mixture_nll(mu, s2, y, nu), expected, rtol=1e-10)
+    np.testing.assert_allclose(
+        coverage.mixture_nll(mu, s2, y, nu), expected, rtol=1e-10
+    )
 
 
 def test_neighbour_sets_are_disjoint_and_local():
@@ -78,7 +86,9 @@ def test_neighbour_sets_are_disjoint_and_local():
     assert n_xi is None
     for n in coverage.NEIGHBOUR_SIZES:
         chosen = [s for s, m in zip(sets, sizes) if m == n]
-        assert len(chosen) == min(coverage.N_SUBSETS, int(coverage.NEIGHBOUR_FRACTION * 4000) // n)
+        assert len(chosen) == min(
+            coverage.N_SUBSETS, int(coverage.NEIGHBOUR_FRACTION * 4000) // n
+        )
         assert all(len(s) == n for s in chosen)
         flat = np.concatenate(chosen)
         assert len(np.unique(flat)) == len(flat)  # disjoint within one size

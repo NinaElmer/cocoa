@@ -55,8 +55,16 @@ def make_run(path, n_events=20000, n_members=5, rank=4, rho=0.6, seed=1):
 
 def run_coverage(path, seed):
     subprocess.run(
-        [sys.executable, "-m", "cocoa.coverage", path,
-         "--n_rep", "400", "--seed", str(seed)],
+        [
+            sys.executable,
+            "-m",
+            "cocoa.coverage",
+            path,
+            "--n_rep",
+            "400",
+            "--seed",
+            str(seed),
+        ],
         check=True,
         capture_output=True,
     )
@@ -74,7 +82,9 @@ def test_closure(tmp_path):
         res = run_coverage(path, seed)
         sub = res["observables"]["relative"]
         full.append([sub["full"]["subsets"][n]["0.683"] for n in ("1", "100", "1000")])
-        diag.append([sub["diagonal"]["subsets"][n]["0.683"] for n in ("1", "100", "1000")])
+        diag.append(
+            [sub["diagonal"]["subsets"][n]["0.683"] for n in ("1", "100", "1000")]
+        )
         amp.append(res["amplitude"]["coverage_total"]["0.683"])
     full, diag = np.mean(full, axis=0), np.mean(diag, axis=0)
     assert abs(np.mean(amp) - 0.683) < 0.03, amp
