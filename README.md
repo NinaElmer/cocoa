@@ -30,9 +30,16 @@ This installs the `cocoa` package and the commands `cocoa-run`, `cocoa-coverage`
 The runcards in `configs/` and the scripts in `paper/` stay in the repository, so all commands below are run from its root.
 Everything runs on a GPU if one is available (`device: auto`), and on the CPU otherwise.
 
+## Data
+
+The $\mathrm{gg} \to \gamma\gamma \mathrm{g}$ dataset of the paper will be published on Zenodo.
+Until then, it is available from the authors upon request.
+
 The data file is a NumPy array of shape `(n_events, 21)`.
-The first 20 columns are the four-momenta $(E, p_x, p_y, p_z)$ of $g g \to \gamma \gamma g$ in this order, the last column is the squared amplitude.
+The first 20 columns are the four-momenta $(E, p_x, p_y, p_z)$ of $\mathrm{gg} \to \gamma\gamma \mathrm{g}$ in this order, the last column is the squared amplitude.
 The runcards expect it at `data/gg2aag.npy`.
+The order of the rows defines the split.
+With `data.split_fractions: [0.7, 0.2, 0.1]` in `configs/paper.yaml`, the first 70% are training rows, the next 20% test rows and the last 10% validation rows.
 
 ## Stages and the steps of the paper
 
