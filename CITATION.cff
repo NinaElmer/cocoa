@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use this code, please cite it as below."
+message: "If you use this code, please cite the paper below."
 title: "CoCoA: Calibrated Observables from Correlated Amplitude Surrogates"
 type: software
 authors:
@@ -20,3 +20,19 @@ keywords:
   - uncertainty quantification
   - machine learning
   - particle physics
+preferred-citation:
+  type: article
+  title: "Calibrated Observables from Correlated Amplitude Surrogates"
+  authors:
+    - family-names: Elmer
+      given-names: Nina
+    - family-names: Winterhalder
+      given-names: Ramon
+  year: 2026
+  month: 12
+  doi: "10.48550/arXiv.2612.25304"
+  url: "https://arxiv.org/abs/2612.25304"
+  identifiers:
+    - type: other
+      value: "arXiv:2612.25304"
+      description: "arXiv preprint"
