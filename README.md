@@ -8,7 +8,7 @@
 <h3 align="center">Calibrated Observables from Correlated Amplitude Surrogates</h3>
 
 <p align="center">
-  <a href="https://arxiv.org/abs/XXXX.XXXXX"><img src="https://img.shields.io/badge/arXiv-XXXX.XXXXX-b31b1b.svg" alt="arXiv"></a>
+  <a href="https://arxiv.org/abs/2612.25304"><img src="https://img.shields.io/badge/arXiv-2612.25304-b31b1b.svg" alt="arXiv"></a>
   <a href="https://pytorch.org"><img src="https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&amp;logoColor=white" alt="PyTorch"></a>
   <a href="https://github.com/psf/black"><img src="https://img.shields.io/badge/code%20style-black-000000.svg" alt="Code style: black"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
@@ -273,8 +273,21 @@ The code is formatted with [black](https://github.com/psf/black), run `black .` 
 
 ## Citation
 
-If you use this code, please cite the paper *CoCoA: Calibrated Observables from Correlated Amplitude Surrogates* by Nina Elmer and Ramon Winterhalder.
-GitHub shows the citation of the code under *Cite this repository*, from `CITATION.cff`.
+If you use this code, please cite the paper:
+
+```bibtex
+@article{Elmer:2026cocoa,
+    author = "Elmer, Nina and Winterhalder, Ramon",
+    title = "{Calibrated Observables from Correlated Amplitude Surrogates}",
+    eprint = "2612.25304",
+    archivePrefix = "arXiv",
+    primaryClass = "hep-ph",
+    month = "12",
+    year = "2026"
+}
+```
+
+GitHub also shows this citation under *Cite this repository*, from `CITATION.cff`.
 
 ## License
 
