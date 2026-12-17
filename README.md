@@ -276,12 +276,13 @@ The code is formatted with [black](https://github.com/psf/black), run `black .` 
 If you use this code, please cite the paper:
 
 ```bibtex
-@article{Elmer:2026cocoa,
+@article{Elmer:2026wqq,
     author = "Elmer, Nina and Winterhalder, Ramon",
     title = "{Calibrated Observables from Correlated Amplitude Surrogates}",
     eprint = "2612.25304",
     archivePrefix = "arXiv",
     primaryClass = "hep-ph",
+    reportNumber = "TIF-UNIMI-2026-22",
     month = "12",
     year = "2026"
 }

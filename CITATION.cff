@@ -36,3 +36,6 @@ preferred-citation:
     - type: other
       value: "arXiv:2612.25304"
       description: "arXiv preprint"
+    - type: url
+      value: "https://inspirehep.net/literature/3243575"
+      description: "INSPIRE record"
